@@ -113,7 +113,11 @@ impl LessonPack {
                 let l: Vec<u8> = step.initial_links.iter().map(|&v| v as u8).collect();
                 Box::new(crate::models::su2::Su2Model::from_codes(&s, &l))
             }
-            LatticeMode::Plaquette2d => Box::new(crate::models::plaquette2d::Plaquette2DModel::new(step.initial_sites.clone(), step.initial_links.clone()))
+            LatticeMode::Plaquette2d => {
+                let s = step.initial_sites.clone();
+                let l = step.initial_links.clone();
+                Box::new(crate::models::plaquette2d::Plaquette2DModel::new(s, l))
+            }
         }
     }
 }
