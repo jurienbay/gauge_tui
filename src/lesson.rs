@@ -1,0 +1,90 @@
+use crate::lattice::Lattice1D;
+use serde::Deserialize;
+use std::fs;
+
+#[derive(Deserialize, Clone)]
+pub struct LessonPack {
+    pub title: String,
+    pub steps: Vec<LessonStep>,
+}
+
+#[derive(Deserialize, Clone)]
+pub struct LessonStep {
+    pub id: String,
+    pub title: String,
+    pub analogy: String,
+    pub concept: String,
+    pub task: String,
+    pub initial_sites: Vec<f64>,
+    pub initial_links: Vec<f64>,
+    pub goal: GoalCondition,
+}
+
+#[derive(Deserialize, Clone)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum GoalCondition {
+    /// Complete when naive tension rises above threshold (intro step)
+    NaiveTensionAbove { min: f64 },
+    /// Complete when covariant tension is below threshold
+    CovariantTensionBelow { max: f64 },
+    /// Complete when naive tension differs from covariant tension by at least `min_diff`
+    NaiveBreaksCovariant { min_diff: f64 },
+    /// Complete when first N-1 links are near zero while net flux remains non-zero
+    FluxTrappedInLastLink { min_flux: f64 },
+    /// Always ready (observation step)
+    Observe,
+}
+
+impl LessonStep {
+    pub fn is_complete(&self, lattice: &Lattice1D) -> bool {
+        match self.goal {
+            GoalCondition::Observe => true,
+            GoalCondition::NaiveTensionAbove { min } => lattice.naive_tension() >= min,
+            GoalCondition::CovariantTensionBelow { max } => lattice.covariant_tension() <= max,
+            GoalCondition::NaiveBreaksCovariant { min_diff } => {
+                (lattice.naive_tension() - lattice.covariant_tension()).abs() >= min_diff
+            }
+            GoalCondition::FluxTrappedInLastLink { min_flux } => {
+                let n = lattice.len();
+                let prefix_zero = lattice.link_angles[..n - 1]
+                    .iter()
+                    .all(|&a| a.abs() < 0.05);
+                prefix_zero && lattice.net_flux().abs() >= min_flux
+            }
+        }
+    }
+}
+
+pub fn load_all_packs(dir: &str) -> Result<Vec<LessonPack>, String> {
+    let dir_path = Path::new(dir);
+    let mut entries: Vec<_> = fs::read_dir(dir_path)
+        .map_err(|e| format!("Failed to read directory '{dir}': {e}"))?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.extension()
+                .and_then(|ext| ext.to_str())
+                .map(|ext| ext.eq_ignore_ascii_case("yml") || ext.eq_ignore_ascii_case("yaml"))
+                .unwrap_or(false)
+        })
+        .collect();
+
+    entries.sort();
+
+    if entries.is_empty() {
+        return Err(format!("No .yml lesson packs found in '{dir}'"));
+    }
+
+    let mut packs = Vec::with_capacity(entries.len());
+    for path in entries {
+        let raw = fs::read_to_string(&path)
+            .map_err(|e| format!("Failed to read {}: {e}", path.display()))?;
+        let pack: LessonPack = serde_yaml::from_str(&raw)
+            .map_err(|e| format!("Invalid YAML in {}: {e}", path.display()))?;
+        if !pack.steps.is_empty() {
+            packs.push(pack);
+        }
+    }
+
+    Ok(packs)
+}

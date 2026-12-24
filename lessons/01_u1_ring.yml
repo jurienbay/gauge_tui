@@ -1,0 +1,102 @@
+title: "U(1) Gauge Theory From Scratch"
+steps:
+  - id: "meet_the_ring"
+    title: "1. Meet the Ring (Controls & Layout)"
+    analogy: >
+      Think of 6 clock towers arranged in a circle, connected by 6 roads. Right now
+      every clock points East (0.00 rad) and every road has zero twist (0.00 rad).
+    concept: >
+      Yellow boxes [S0..S5] are sites (locations). Magenta segments ─A0..A5─ are
+      the links (roads) connecting each site to its neighbor, wrapping around at S0.
+    task: >
+      Practice moving the highlight cursor left and right with ←/→ (or h/l), and
+      twisting any dial up or down with ↑/↓ (or k/j). Press [n] whenever you feel ready!
+    initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    initial_links: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    goal:
+      type: observe
+
+  - id: "clocks_and_agreement"
+    title: "2. Neighbor Agreement"
+    analogy: >
+      Imagine 6 people standing in a circle holding compasses. When everyone points the
+      same way, there is zero disagreement—just like a calm, flat wave.
+    concept: >
+      In physics, "kinetic energy" measures how sharply a field changes from one site
+      to the next. When all arrows match, both tension bars sit at 0.000.
+    task: >
+      Move onto [S2] with ←/→ and press ↑ until its arrow tilts away from its neighbors
+      (pushing the bars above 0.50). Both bars rise together because S2 genuinely differs.
+    initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    initial_links: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    goal:
+      type: naive_tension_above
+      min: 0.5
+
+  - id: "global_shift"
+    title: "3. Global Symmetry (Everyone Turns Together)"
+    analogy: >
+      What if all 6 people turn 90° clockwise together? Even though every single arrow
+      now points South instead of East, everyone still agrees with their neighbors!
+    concept: >
+      Rotating every site by the exact same angle is a GLOBAL symmetry. Because no
+      relative angles changed, the physical tension stays completely unchanged at zero.
+    task: >
+      Press [g] once on each site S0 through S5 in turn (or twist each site to +1.00)
+      so all 6 arrows point the same way again and True Physical Tension drops below 0.05.
+    initial_sites: [1.0, 1.0, 0.0, 1.0, 1.0, 1.0]
+    initial_links: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    goal:
+      type: covariant_tension_below
+      max: 0.05
+
+  - id: "twisted_rulers"
+    title: "4. Local Symmetry & Why Bridges Exist"
+    analogy: >
+      Now suppose ONLY person S2 secretly rotates their compass dial, changing what
+      they call 'North'. Nothing physically moved—they just changed their local ruler!
+    concept: >
+      The Red bar compares raw arrows and gets fooled. The Green bar uses the Magenta
+      bridges (A_i—the gauge field!) to translate between local dials before comparing.
+    task: >
+      Select [S2] and press [g] several times. [g] twists S2's dial AND updates its
+      two bridges (A1, A2). Watch the Red bar jump while the Green bar stays at 0.000!
+    initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    initial_links: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    goal:
+      type: naive_breaks_covariant
+      min_diff: 0.8
+
+  - id: "healing_a_kink"
+    title: "5. Using a Bridge to Translate"
+    analogy: >
+      Right now S3's clock is tilted by +1.00 rad while every bridge is 0.00, creating
+      real physical tension between S2, S3, and S4.
+    concept: >
+      In physics, the gauge field A_i tells particles how much to rotate as they hop
+      from site i to site i+1. Adjusting A2 and A3 compensates for S3's local frame.
+    task: >
+      Move to link ─A2─ and press ↑ until it reaches +1.00, then adjust ─A3─ to -1.00
+      to drop True Physical Tension (Green bar) below 0.05.
+    initial_sites: [0.0, 0.0, 0.0, 1.0, 0.0, 0.0]
+    initial_links: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    goal:
+      type: covariant_tension_below
+      max: 0.05
+
+  - id: "trapped_flux"
+    title: "6. Magnetic Flux Cannot Be Erased"
+    analogy: >
+      Walk around a curved globe keeping a spear 'straight'—when you return to the start,
+      the spear points in a new direction. That leftover angle measures curvature!
+    concept: >
+      Every link starts with A_i = 0.25 rad, creating a net loop twist (Magnetic Flux Φ).
+      You can gauge away individual links, but you can never erase the closed-loop total.
+    task: >
+      Press [f] to gauge-fix A0 through A4 to zero. Watch how the entire ring's magnetic
+      flux gets cornered into the final link ─A5─!
+    initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    initial_links: [0.25, 0.25, 0.25, 0.25, 0.25, 0.25]
+    goal:
+      type: flux_trapped_in_last_link
+      min_flux: 1.0
