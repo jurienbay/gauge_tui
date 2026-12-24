@@ -2,16 +2,19 @@ use crate::{
     dihedral::DihedralRing,
     lattice::{Element, Lattice1D},
     lesson::{LatticeMode, LessonPack, LessonStep},
-    math::clock_glyph,
 };
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
+    symbols::Marker,
     text::{Line, Span},
-    widgets::{Block, Borders, Clear, Gauge, List, ListItem, Paragraph, Wrap},
+    widgets::{
+        canvas::{Canvas, Circle, Line as CanvasLine},
+        Block, Borders, Clear, Gauge, List, ListItem, Paragraph, Wrap,
+    },
     Frame,
 };
-use std::collections::HashSet;
+use std::{collections::HashSet, f64::consts::PI};
 
 pub struct UiState<'a> {
     pub packs: &'a [LessonPack],
@@ -35,7 +38,7 @@ pub fn render(f: &mut Frame, state: &UiState) {
         .margin(1)
         .constraints([
             Constraint::Length(3), // Top bar
-            Constraint::Min(14),   // Main split: Lesson Guide (left) + Lab Bench (right)
+            Constraint::Min(18),   // Main split: Lesson Guide (left) + Visual Canvas (right)
             Constraint::Length(3), // Bottom feedback bar
         ])
         .split(f.area());
@@ -62,10 +65,10 @@ pub fn render(f: &mut Frame, state: &UiState) {
     .block(Block::default().borders(Borders::ALL));
     f.render_widget(header, root[0]);
 
-    // 2. Main Split
+    // 2. Main Split (36% Lesson Guide | 64% Big Interactive Canvas + Telemetry)
     let main_cols = Layout::default()
         .direction(Direction::Horizontal)
-        .constraints([Constraint::Percentage(44), Constraint::Percentage(56)])
+        .constraints([Constraint::Percentage(36), Constraint::Percentage(64)])
         .split(root[1]);
 
     render_lesson_pane(f, main_cols[0], state);
@@ -109,10 +112,10 @@ fn render_lesson_pane(f: &mut Frame, area: Rect, state: &UiState) {
 
     let controls_hint = match pack.mode {
         LatticeMode::U1 => {
-            "Controls: ←/→ Select | ↑/↓ Twist | [g] Gauge Twist | [f] Gauge-Fix | [Space] Wave"
+            "←/→ Select | ↑/↓ Twist | [g] Gauge Twist | [f] Fix | [Space] Pulse | [1]/[2] Φ=0/π"
         }
         LatticeMode::D4 => {
-            "Controls: ←/→ Select | ↑/↓ Rotate 90° | [x] Flip | [g] Gauge Transform | [f] Fix"
+            "←/→ Select | ↑/↓ Rotate 90° | [x] Flip | [g] Gauge Transform | [f] Fix"
         }
     };
 
@@ -162,20 +165,402 @@ fn render_lesson_pane(f: &mut Frame, area: Rect, state: &UiState) {
         .wrap(Wrap { trim: true })
         .block(
             Block::default()
-                .title(format!(" Step [{}] — Step-by-Step Guide ", state.step.id))
+                .title(format!(" Step [{}] — Guide ", state.step.id))
                 .borders(Borders::ALL),
         );
     f.render_widget(guide, area);
 }
 
-fn render_d4_lab_pane(f: &mut Frame, area: Rect, state: &UiState) {
-    let rows = Layout::default()
+/// Site coordinates around a large ring centered at (0, 0), starting at top (S0) clockwise.
+fn ring_site_pos(i: usize, n: usize, radius: f64) -> (f64, f64) {
+    let angle = PI / 2.0 - (2.0 * PI * (i as f64) / (n as f64));
+    (radius * angle.cos(), radius * angle.sin())
+}
+
+// ============================================================================
+// U(1) FULL-CANVAS VISUALIZER (Clocks, Solenoid Flux & Wavepacket Pulses)
+// ============================================================================
+fn render_u1_lab_pane(f: &mut Frame, area: Rect, state: &UiState) {
+    let sections = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(9), // Square tiles + links
-            Constraint::Length(4), // Naive corner mismatch bar
-            Constraint::Length(4), // Covariant corner mismatch bar
-            Constraint::Min(5),    // Holonomy readout
+            Constraint::Min(14),   // Large Braille Canvas
+            Constraint::Length(3), // Side-by-side Naive vs Covariant bars
+            Constraint::Length(3), // Compact Flux & Detector telemetry
+        ])
+        .split(area);
+
+    let n = state.lattice.len();
+    let selected = if state.cursor % 2 == 0 {
+        Element::Site(state.cursor / 2)
+    } else {
+        Element::Link(state.cursor / 2)
+    };
+    let flux = state.lattice.net_flux();
+    let det = state.lattice.detector_visibility();
+    let probs = state.lattice.wave_probabilities();
+
+    let anim_tag = if state.lattice.wave_playing {
+        "▶ PULSING ([Space] Pause)"
+    } else {
+        "❚❚ STEADY ([Space] Animate Wavepacket)"
+    };
+
+    let canvas = Canvas::default()
+        .block(
+            Block::default()
+                .title(format!(" U(1) Ring Visualizer — {anim_tag} "))
+                .borders(Borders::ALL),
+        )
+        .marker(Marker::Braille)
+        .x_bounds([-115.0, 115.0])
+        .y_bounds([-105.0, 105.0])
+        .paint(|ctx| {
+            let ring_r = 68.0;
+            let site_r = 16.0;
+
+            // 1. Central Magnetic Solenoid Core (glows & adds rings proportional to |Φ|)
+            let flux_strength = (flux.abs() / PI).clamp(0.0, 1.0);
+            let core_color = if flux_strength < 0.05 {
+                Color::DarkGray
+            } else if flux_strength < 0.65 {
+                Color::Cyan
+            } else {
+                Color::LightRed
+            };
+            ctx.draw(&Circle {
+                x: 0.0,
+                y: 0.0,
+                radius: 14.0,
+                color: core_color,
+            });
+            if flux_strength > 0.15 {
+                ctx.draw(&Circle {
+                    x: 0.0,
+                    y: 0.0,
+                    radius: 14.0 + 14.0 * flux_strength,
+                    color: core_color,
+                });
+            }
+            if flux_strength > 0.65 {
+                ctx.draw(&Circle {
+                    x: 0.0,
+                    y: 0.0,
+                    radius: 34.0,
+                    color: Color::Magenta,
+                });
+            }
+            ctx.print(
+                -14.0,
+                -2.0,
+                Span::styled(
+                    format!("Φ={:+.2}", flux),
+                    Style::default()
+                        .fg(core_color)
+                        .add_modifier(Modifier::BOLD),
+                ),
+            );
+
+            // 2. Link Bridges (A0..A5) connecting neighboring sites + Link Twist Needles
+            for i in 0..n {
+                let next = (i + 1) % n;
+                let (x0, y0) = ring_site_pos(i, n, ring_r);
+                let (x1, y1) = ring_site_pos(next, n, ring_r);
+
+                let dx = x1 - x0;
+                let dy = y1 - y0;
+                let dist = (dx * dx + dy * dy).sqrt().max(1.0);
+                let ux = dx / dist;
+                let uy = dy / dist;
+
+                // Trim endpoints to circle perimeters
+                let sx = x0 + ux * (site_r + 2.0);
+                let sy = y0 + uy * (site_r + 2.0);
+                let ex = x1 - ux * (site_r + 2.0);
+                let ey = y1 - uy * (site_r + 2.0);
+
+                let is_sel = selected == Element::Link(i);
+                let link_color = if is_sel {
+                    Color::LightMagenta
+                } else {
+                    Color::Magenta
+                };
+
+                ctx.draw(&CanvasLine {
+                    x1: sx,
+                    y1: sy,
+                    x2: ex,
+                    y2: ey,
+                    color: link_color,
+                });
+
+                // Draw midpoint gauge-connection dial showing A_i twist
+                let mx = (x0 + x1) * 0.5;
+                let my = (y0 + y1) * 0.5;
+                let link_ang = state.lattice.link_angles[i];
+                let dial_r = if is_sel { 8.5 } else { 6.0 };
+
+                ctx.draw(&Circle {
+                    x: mx,
+                    y: my,
+                    radius: dial_r,
+                    color: link_color,
+                });
+                ctx.draw(&CanvasLine {
+                    x1: mx,
+                    y1: my,
+                    x2: mx + dial_r * link_ang.cos(),
+                    y2: my + dial_r * link_ang.sin(),
+                    color: if is_sel { Color::White } else { Color::Cyan },
+                });
+
+                // Push label slightly outward from ring center
+                let out_len = (mx * mx + my * my).sqrt().max(1.0);
+                let lx = mx + (mx / out_len) * 14.0 - 10.0;
+                let ly = my + (my / out_len) * 11.0;
+                let tag = if is_sel {
+                    format!(">A{i}:{:+.2}<", link_ang)
+                } else {
+                    format!("A{i}:{:+.2}", link_ang)
+                };
+                ctx.print(
+                    lx,
+                    ly,
+                    Span::styled(
+                        tag,
+                        Style::default().fg(if is_sel {
+                            Color::LightMagenta
+                        } else {
+                            Color::Magenta
+                        }),
+                    ),
+                );
+            }
+
+            // 3. Animated Traveling Wavepacket Pulses (Clockwise & Counter-Clockwise arms)
+            if state.lattice.wave_playing {
+                let half = (n as f64) / 2.0;
+                let progress = (state.lattice.wave_time * 1.1) % (half + 0.6);
+                let arm_pos = progress.min(half);
+                let seg = arm_pos.floor() as usize;
+                let frac = arm_pos - (seg as f64);
+
+                if seg < n / 2 {
+                    // Clockwise pulse: 0 -> 1 -> 2 -> 3
+                    let (ax0, ay0) = ring_site_pos(seg, n, ring_r);
+                    let (ax1, ay1) = ring_site_pos((seg + 1) % n, n, ring_r);
+                    let px = ax0 + (ax1 - ax0) * frac;
+                    let py = ay0 + (ay1 - ay0) * frac;
+                    ctx.draw(&Circle {
+                        x: px,
+                        y: py,
+                        radius: 4.5,
+                        color: Color::LightCyan,
+                    });
+
+                    // Counter-clockwise pulse: 0 -> 5 -> 4 -> 3
+                    let ccw_from = (n - seg) % n;
+                    let ccw_to = (n - seg - 1) % n;
+                    let (bx0, by0) = ring_site_pos(ccw_from, n, ring_r);
+                    let (bx1, by1) = ring_site_pos(ccw_to, n, ring_r);
+                    let qx = bx0 + (bx1 - bx0) * frac;
+                    let qy = by0 + (by1 - by0) * frac;
+                    ctx.draw(&Circle {
+                        x: qx,
+                        y: qy,
+                        radius: 4.5,
+                        color: Color::LightCyan,
+                    });
+                }
+            }
+
+            // 4. Sites (S0..S5): Big Clock Faces + Wave Intensity Halos
+            for i in 0..n {
+                let (cx, cy) = ring_site_pos(i, n, ring_r);
+                let is_sel = selected == Element::Site(i);
+                let phase = state.lattice.site_phases[i];
+                let intensity = probs[i];
+
+                // Wave intensity halo around site (shows constructive vs destructive arrival!)
+                if intensity > 0.08 {
+                    let halo_color = if i == n / 2 {
+                        if det > 0.65 {
+                            Color::Green
+                        } else if det < 0.2 {
+                            Color::Red
+                        } else {
+                            Color::Yellow
+                        }
+                    } else {
+                        Color::Cyan
+                    };
+                    ctx.draw(&Circle {
+                        x: cx,
+                        y: cy,
+                        radius: site_r + 3.0 + 5.0 * intensity,
+                        color: halo_color,
+                    });
+                }
+
+                // Site circle border
+                let site_color = if is_sel {
+                    Color::LightYellow
+                } else {
+                    Color::Yellow
+                };
+                ctx.draw(&Circle {
+                    x: cx,
+                    y: cy,
+                    radius: site_r,
+                    color: site_color,
+                });
+                if is_sel {
+                    ctx.draw(&Circle {
+                        x: cx,
+                        y: cy,
+                        radius: site_r - 2.0,
+                        color: Color::White,
+                    });
+                }
+
+                // Clock hand vector inside the circle
+                let hand_len = site_r - 2.5;
+                let hx = cx + hand_len * phase.cos();
+                let hy = cy + hand_len * phase.sin();
+                ctx.draw(&CanvasLine {
+                    x1: cx,
+                    y1: cy,
+                    x2: hx,
+                    y2: hy,
+                    color: if is_sel { Color::White } else { Color::LightYellow },
+                });
+
+                // Site label + wave intensity %
+                let role = if i == 0 {
+                    " IN"
+                } else if i == n / 2 {
+                    " DET"
+                } else {
+                    ""
+                };
+                let label = if is_sel {
+                    format!(">[S{i}{role}] {:+.2}<", phase)
+                } else {
+                    format!("S{i}{role} {:+.2}", phase)
+                };
+                let lx = cx - 14.0;
+                let ly = if cy >= 0.0 {
+                    cy + site_r + 6.0
+                } else {
+                    cy - site_r - 9.0
+                };
+                ctx.print(
+                    lx,
+                    ly,
+                    Span::styled(
+                        label,
+                        Style::default()
+                            .fg(site_color)
+                            .add_modifier(if is_sel {
+                                Modifier::BOLD
+                            } else {
+                                Modifier::empty()
+                            }),
+                    ),
+                );
+            }
+        });
+
+    f.render_widget(canvas, sections[0]);
+
+    // 5. Compact Side-by-Side Tension Bars
+    let bar_cols = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
+        .split(sections[1]);
+
+    let max_e = 4.0 * n as f64;
+    let naive = state.lattice.naive_tension();
+    let cov = state.lattice.covariant_tension();
+
+    let naive_bar = Gauge::default()
+        .block(
+            Block::default()
+                .title(" Naive Tension (Fooled!) ")
+                .borders(Borders::ALL),
+        )
+        .gauge_style(Style::default().fg(Color::Red))
+        .ratio((naive / max_e).clamp(0.0, 1.0))
+        .label(format!("{:.3}", naive));
+
+    let cov_bar = Gauge::default()
+        .block(
+            Block::default()
+                .title(" True Covariant Tension (Invariant!) ")
+                .borders(Borders::ALL),
+        )
+        .gauge_style(Style::default().fg(Color::Green))
+        .ratio((cov / max_e).clamp(0.0, 1.0))
+        .label(format!("{:.3}", cov));
+
+    f.render_widget(naive_bar, bar_cols[0]);
+    f.render_widget(cov_bar, bar_cols[1]);
+
+    // 6. Compact Flux & Detector Readout
+    let regime_span = if det > 0.75 {
+        Span::styled(
+            "CONSTRUCTIVE (100% arrival)",
+            Style::default()
+                .fg(Color::Green)
+                .add_modifier(Modifier::BOLD),
+        )
+    } else if det < 0.15 {
+        Span::styled(
+            "DESTRUCTIVE (Waves cancel at S3!)",
+            Style::default()
+                .fg(Color::Red)
+                .add_modifier(Modifier::BOLD),
+        )
+    } else {
+        Span::styled(
+            "PARTIAL INTERFERENCE",
+            Style::default()
+                .fg(Color::Yellow)
+                .add_modifier(Modifier::BOLD),
+        )
+    };
+
+    let telemetry = Paragraph::new(Line::from(vec![
+        Span::raw(" Flux Φ: "),
+        Span::styled(
+            format!("{:+.3} rad ({:.0}°)", flux, flux.to_degrees()),
+            Style::default()
+                .fg(Color::LightCyan)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::raw("   |   Detector S3 = cos²(Φ/2): "),
+        Span::styled(
+            format!("{:>3.0}% ", det * 100.0),
+            Style::default()
+                .fg(Color::LightCyan)
+                .add_modifier(Modifier::BOLD),
+        ),
+        regime_span,
+    ]))
+    .block(Block::default().borders(Borders::ALL));
+    f.render_widget(telemetry, sections[2]);
+}
+
+// ============================================================================
+// DIHEDRAL D4 FULL-CANVAS VISUALIZER (2D Square Tiles & Corner Tracking)
+// ============================================================================
+fn render_d4_lab_pane(f: &mut Frame, area: Rect, state: &UiState) {
+    let sections = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Min(14),   // Large Braille Canvas
+            Constraint::Length(3), // Side-by-side Naive vs Covariant mismatch bars
+            Constraint::Length(3), // Holonomy readout
         ])
         .split(area);
 
@@ -187,345 +572,195 @@ fn render_d4_lab_pane(f: &mut Frame, area: Rect, state: &UiState) {
         Element::Link(state.cursor / 2)
     };
 
-    let mut header_row = vec![Span::raw(" ")];
-    let mut top_corners = vec![Span::raw(" ")];
-    let mut bot_corners = vec![Span::raw(" ")];
+    let canvas = Canvas::default()
+        .block(
+            Block::default()
+                .title(" Discrete D4 Square Ring — Watch Square Corners Rotate & Flip ")
+                .borders(Borders::ALL),
+        )
+        .marker(Marker::Braille)
+        .x_bounds([-115.0, 115.0])
+        .y_bounds([-105.0, 105.0])
+        .paint(|ctx| {
+            let ring_r = 68.0;
+            let half_box = 15.0;
 
-    for i in 0..n {
-        let s_sel = selected == Element::Site(i);
-        let l_sel = selected == Element::Link(i);
+            // 1. Links connecting squares around the circle
+            for i in 0..n {
+                let next = (i + 1) % n;
+                let (x0, y0) = ring_site_pos(i, n, ring_r);
+                let (x1, y1) = ring_site_pos(next, n, ring_r);
+                let is_sel = selected == Element::Link(i);
+                let color = if is_sel {
+                    Color::LightMagenta
+                } else {
+                    Color::Magenta
+                };
 
-        let s_style = if s_sel {
-            Style::default()
-                .fg(Color::Black)
-                .bg(Color::Yellow)
-                .add_modifier(Modifier::BOLD)
-        } else {
-            Style::default().fg(Color::Yellow)
-        };
-        let l_style = if l_sel {
-            Style::default()
-                .fg(Color::Black)
-                .bg(Color::Magenta)
-                .add_modifier(Modifier::BOLD)
-        } else {
-            Style::default().fg(Color::Magenta)
-        };
+                ctx.draw(&CanvasLine {
+                    x1: x0,
+                    y1: y0,
+                    x2: x1,
+                    y2: y1,
+                    color,
+                });
 
-        let s = ring.sites[i];
-        let u = ring.links[i];
-        let c = s.corners();
+                let mx = (x0 + x1) * 0.5;
+                let my = (y0 + y1) * 0.5;
+                let out_len = (mx * mx + my * my).sqrt().max(1.0);
+                let lx = mx + (mx / out_len) * 14.0 - 11.0;
+                let ly = my + (my / out_len) * 10.0;
+                let u = ring.links[i];
+                let lbl = if is_sel {
+                    format!(">A{i}:{}<", u.label().trim())
+                } else {
+                    format!("A{i}:{}", u.label().trim())
+                };
+                ctx.print(
+                    lx,
+                    ly,
+                    Span::styled(
+                        lbl,
+                        Style::default().fg(color).add_modifier(if is_sel {
+                            Modifier::BOLD
+                        } else {
+                            Modifier::empty()
+                        }),
+                    ),
+                );
+            }
 
-        header_row.push(Span::styled(format!("S{i}:{}", s.label()), s_style));
-        header_row.push(Span::styled(format!(" ─A{i}─ "), l_style));
+            // 2. Physical 2D Squares with Labeled Corners at Each Site
+            for i in 0..n {
+                let (cx, cy) = ring_site_pos(i, n, ring_r);
+                let is_sel = selected == Element::Site(i);
+                let s = ring.sites[i];
+                let c = s.corners(); // [TL, TR, BL, BR]
 
-        top_corners.push(Span::styled(format!(" [{}{}] ", c[0], c[1]), s_style));
-        top_corners.push(Span::styled(format!(" {} ", u.label()), l_style));
+                let border_color = if is_sel {
+                    Color::LightYellow
+                } else if s.flipped {
+                    Color::LightCyan
+                } else {
+                    Color::Yellow
+                };
 
-        bot_corners.push(Span::styled(format!(" [{}{}] ", c[2], c[3]), s_style));
-        bot_corners.push(Span::styled(" ──── ", l_style));
-    }
-    top_corners.push(Span::styled("↻ S0", Style::default().fg(Color::DarkGray)));
+                let l = cx - half_box;
+                let r = cx + half_box;
+                let t = cy + half_box;
+                let b = cy - half_box;
 
-    let tiles_widget = Paragraph::new(vec![
-        Line::from(vec![
-            Span::styled(" [12/43] ", Style::default().fg(Color::Yellow)),
-            Span::raw("= Square corners (R=Front, F=Flipped)   "),
-            Span::styled(" ─A_i─ ", Style::default().fg(Color::Magenta)),
-            Span::raw("= Transition rule"),
-        ]),
-        Line::from(""),
-        Line::from(header_row),
-        Line::from(top_corners),
-        Line::from(bot_corners),
-    ])
-    .block(
-        Block::default()
-            .title(" Discrete D4 Square Ring ")
-            .borders(Borders::ALL),
-    );
-    f.render_widget(tiles_widget, rows[0]);
+                // Square outline
+                ctx.draw(&CanvasLine { x1: l, y1: t, x2: r, y2: t, color: border_color });
+                ctx.draw(&CanvasLine { x1: r, y1: t, x2: r, y2: b, color: border_color });
+                ctx.draw(&CanvasLine { x1: r, y1: b, x2: l, y2: b, color: border_color });
+                ctx.draw(&CanvasLine { x1: l, y1: b, x2: l, y2: t, color: border_color });
 
-    let max_mismatches = (4 * n) as f64;
+                // Diagonal slash when flipped so Front vs Flip is instantly obvious visually
+                if s.flipped {
+                    ctx.draw(&CanvasLine {
+                        x1: l,
+                        y1: b,
+                        x2: r,
+                        y2: t,
+                        color: Color::DarkGray,
+                    });
+                }
+
+                // Corner numbers [TL, TR, BL, BR]
+                let num_style = Style::default()
+                    .fg(Color::White)
+                    .add_modifier(Modifier::BOLD);
+                ctx.print(l + 3.0, t - 6.0, Span::styled(format!("{}", c[0]), num_style));
+                ctx.print(r - 6.0, t - 6.0, Span::styled(format!("{}", c[1]), num_style));
+                ctx.print(l + 3.0, b + 2.0, Span::styled(format!("{}", c[2]), num_style));
+                ctx.print(r - 6.0, b + 2.0, Span::styled(format!("{}", c[3]), num_style));
+
+                let tag = if is_sel {
+                    format!(">[S{i}:{}]<", s.label().trim())
+                } else {
+                    format!("S{i}:{}", s.label().trim())
+                };
+                let ly = if cy >= 0.0 {
+                    t + 5.0
+                } else {
+                    b - 8.0
+                };
+                ctx.print(
+                    cx - 13.0,
+                    ly,
+                    Span::styled(
+                        tag,
+                        Style::default().fg(border_color).add_modifier(if is_sel {
+                            Modifier::BOLD
+                        } else {
+                            Modifier::empty()
+                        }),
+                    ),
+                );
+            }
+        });
+
+    f.render_widget(canvas, sections[0]);
+
+    // 3. Compact Naive vs Covariant Corner Mismatch Bars
+    let bar_cols = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
+        .split(sections[1]);
+
+    let max_m = (4 * n) as f64;
     let naive = ring.naive_mismatch();
     let cov = ring.covariant_mismatch();
 
     let naive_bar = Gauge::default()
         .block(
             Block::default()
-                .title(" 1. Naive Corner Clashes (Ignores Link Rules) ")
+                .title(" Naive Corner Clashes ")
                 .borders(Borders::ALL),
         )
         .gauge_style(Style::default().fg(Color::Red))
-        .ratio((naive as f64 / max_mismatches).clamp(0.0, 1.0))
-        .label(format!("{naive} / {} corners", 4 * n));
+        .ratio((naive as f64 / max_m).clamp(0.0, 1.0))
+        .label(format!("{naive} / {}", 4 * n));
 
     let cov_bar = Gauge::default()
         .block(
             Block::default()
-                .title(" 2. True Covariant Corner Clashes (Uses Link Rules — Gauge Invariant!) ")
+                .title(" True Covariant Clashes (Invariant!) ")
                 .borders(Borders::ALL),
         )
         .gauge_style(Style::default().fg(Color::Green))
-        .ratio((cov as f64 / max_mismatches).clamp(0.0, 1.0))
-        .label(format!("{cov} / {} corners", 4 * n));
+        .ratio((cov as f64 / max_m).clamp(0.0, 1.0))
+        .label(format!("{cov} / {}", 4 * n));
 
-    f.render_widget(naive_bar, rows[1]);
-    f.render_widget(cov_bar, rows[2]);
+    f.render_widget(naive_bar, bar_cols[0]);
+    f.render_widget(cov_bar, bar_cols[1]);
 
+    // 4. Compact Holonomy Readout
     let hol = ring.loop_holonomy();
     let hc = hol.corners();
-    let hol_box = Paragraph::new(vec![
-        Line::from(vec![
-            Span::raw(" Closed-Loop Holonomy W = A5·A4·A3·A2·A1·A0 = "),
-            Span::styled(
-                format!("{}  (corners [{}{} / {}{}])", hol.label().trim(), hc[0], hc[1], hc[2], hc[3]),
-                Style::default()
-                    .fg(Color::LightCyan)
-                    .add_modifier(Modifier::BOLD),
+    let hol_box = Paragraph::new(Line::from(vec![
+        Span::raw(" Closed-Loop Holonomy W = A5·A4·A3·A2·A1·A0 = "),
+        Span::styled(
+            format!(
+                "{}  (corners [{}{} / {}{}])",
+                hol.label().trim(),
+                hc[0],
+                hc[1],
+                hc[2],
+                hc[3]
             ),
-        ]),
-        Line::from(Span::styled(
-            " Notice: D4 is non-Abelian (flip * rotate != rotate * flip), yet [g] and [f] preserve True Clashes!",
-            Style::default().fg(Color::DarkGray),
-        )),
-    ])
-    .block(
-        Block::default()
-            .title(" 3. Non-Abelian Loop Holonomy ")
-            .borders(Borders::ALL),
-    );
-    f.render_widget(hol_box, rows[3]);
-}
-
-fn render_u1_lab_pane(f: &mut Frame, area: Rect, state: &UiState) {
-    let rows = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Length(7),
-            Constraint::Length(3),
-            Constraint::Length(3),
-            Constraint::Length(4),
-            Constraint::Min(6),
-        ])
-        .split(area);
-
-    let n = state.lattice.len();
-    let selected = if state.cursor % 2 == 0 {
-        Element::Site(state.cursor / 2)
-    } else {
-        Element::Link(state.cursor / 2)
-    };
-
-    let mut diagram = vec![Span::raw(" ")];
-    let mut numbers = vec![Span::raw(" ")];
-
-    for i in 0..n {
-        let s_sel = selected == Element::Site(i);
-        let l_sel = selected == Element::Link(i);
-
-        let s_style = if s_sel {
             Style::default()
-                .fg(Color::Black)
-                .bg(Color::Yellow)
-                .add_modifier(Modifier::BOLD)
-        } else {
-            Style::default().fg(Color::Yellow)
-        };
-        let l_style = if l_sel {
-            Style::default()
-                .fg(Color::Black)
-                .bg(Color::Magenta)
-                .add_modifier(Modifier::BOLD)
-        } else {
-            Style::default().fg(Color::Magenta)
-        };
-
-        diagram.push(Span::styled(
-            format!("[S{}:{}]", i, clock_glyph(state.lattice.site_phases[i])),
-            s_style,
-        ));
-        diagram.push(Span::styled(
-            format!("─A{}:{}─", i, clock_glyph(state.lattice.link_angles[i])),
-            l_style,
-        ));
-
-        numbers.push(Span::styled(
-            format!(" {:>5.2} ", state.lattice.site_phases[i]),
-            s_style,
-        ));
-        numbers.push(Span::styled(
-            format!(" {:>5.2} ", state.lattice.link_angles[i]),
-            l_style,
-        ));
-    }
-    diagram.push(Span::styled("↻ S0", Style::default().fg(Color::DarkGray)));
-
-    let ring_widget = Paragraph::new(vec![
-        Line::from(vec![
-            Span::styled(" [S_i:↑] ", Style::default().fg(Color::Yellow)),
-            Span::raw("= Matter clock at site i   "),
-            Span::styled(" ─A_i:→─ ", Style::default().fg(Color::Magenta)),
-            Span::raw("= Bridge (gauge field) between sites"),
-        ]),
-        Line::from(""),
-        Line::from(diagram),
-        Line::from(numbers),
-    ])
-    .block(Block::default().title(" Interactive Ring ").borders(Borders::ALL));
-    f.render_widget(ring_widget, rows[0]);
-
-    let max_e = 4.0 * n as f64;
-    let naive = state.lattice.naive_tension();
-    let cov = state.lattice.covariant_tension();
-
-    let naive_bar = Gauge::default()
-        .block(
-            Block::default()
-                .title(" 1. Naive Disagreement (Ignores Bridges — Fake Energy!) ")
-                .borders(Borders::ALL),
-        )
-        .gauge_style(Style::default().fg(Color::Red))
-        .ratio((naive / max_e).clamp(0.0, 1.0))
-        .label(format!("{:.3}", naive));
-
-    let cov_bar = Gauge::default()
-        .block(
-            Block::default()
-                .title(" 2. True Physical Tension (Uses Bridges — Gauge Invariant!) ")
-                .borders(Borders::ALL),
-        )
-        .gauge_style(Style::default().fg(Color::Green))
-        .ratio((cov / max_e).clamp(0.0, 1.0))
-        .label(format!("{:.3}", cov));
-
-    f.render_widget(naive_bar, rows[1]);
-    f.render_widget(cov_bar, rows[2]);
-
-    let flux = state.lattice.net_flux();
-    let flux_box = Paragraph::new(vec![
-        Line::from(vec![
-            Span::raw(" Net Trapped Loop Twist (Magnetic Flux Φ): "),
-            Span::styled(
-                format!("{:+.3} rad ({:.1}°)", flux, flux.to_degrees()),
-                Style::default()
-                    .fg(Color::LightCyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-        ]),
-        Line::from(Span::styled(
-            " Even if you zero out links one by one, the total twist around the closed ring cannot vanish.",
-            Style::default().fg(Color::DarkGray),
-        )),
-    ])
-    .block(
-        Block::default()
-            .title(" 3. Closed-Loop Holonomy ")
-            .borders(Borders::ALL),
-    );
-    f.render_widget(flux_box, rows[3]);
-
-    let probs = state.lattice.wave_probabilities();
-    let det = state.lattice.detector_visibility();
-    let mode_label = if state.lattice.wave_playing {
-        Span::styled(
-            " ▶ ANIMATING ",
-            Style::default()
-                .fg(Color::Black)
-                .bg(Color::Green)
+                .fg(Color::LightCyan)
                 .add_modifier(Modifier::BOLD),
-        )
-    } else {
+        ),
         Span::styled(
-            " ❚❚ STEADY (press [Space] to pulse) ",
-            Style::default().fg(Color::Black).bg(Color::Yellow),
-        )
-    };
-
-    let regime = if det > 0.75 {
-        Span::styled(
-            "CONSTRUCTIVE (Waves in phase)",
-            Style::default()
-                .fg(Color::Green)
-                .add_modifier(Modifier::BOLD),
-        )
-    } else if det < 0.15 {
-        Span::styled(
-            "DESTRUCTIVE (Waves cancel at S3!)",
-            Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
-        )
-    } else {
-        Span::styled(
-            "PARTIAL INTERFERENCE",
-            Style::default()
-                .fg(Color::Yellow)
-                .add_modifier(Modifier::BOLD),
-        )
-    };
-
-    let mut wave_spans = vec![Span::raw(" Site Intensity |ψ|²:  ")];
-    for (i, &p) in probs.iter().enumerate() {
-        let tag = if i == 0 {
-            "S0(in)"
-        } else if i == n / 2 {
-            "S3(det)"
-        } else {
-            ""
-        };
-        let bar = prob_bar_glyph(p);
-        let color = if i == n / 2 {
-            Color::LightCyan
-        } else {
-            Color::White
-        };
-        wave_spans.push(Span::styled(
-            format!("S{i}{tag}:[{bar}{bar}] {:>3.0}%   ", p * 100.0),
-            Style::default().fg(color),
-        ));
-    }
-
-    let wave_box = Paragraph::new(vec![
-        Line::from(vec![
-            Span::raw(" "),
-            mode_label,
-            Span::raw("   Detector S3 = cos²(Φ/2): "),
-            Span::styled(
-                format!("{:>3.0}%  ", det * 100.0),
-                Style::default()
-                    .fg(Color::LightCyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            regime,
-        ]),
-        Line::from(""),
-        Line::from(wave_spans),
-        Line::from(Span::styled(
-            " Tip: Press [1] for Φ=0 (Constructive) or [2] for Φ=π (Destructive), then press [g] to prove |ψ|² is gauge-invariant!",
+            "   |   R=Front, F=Flipped (diagonal slash)",
             Style::default().fg(Color::DarkGray),
-        )),
-    ])
-    .wrap(Wrap { trim: false })
-    .block(
-        Block::default()
-            .title(" 4. Aharonov–Bohm Wavepacket Interferometer ([Space] Animate) ")
-            .borders(Borders::ALL),
-    );
-    f.render_widget(wave_box, rows[4]);
-}
-
-fn prob_bar_glyph(p: f64) -> &'static str {
-    let idx = ((p.clamp(0.0, 1.0) * 8.0).round() as usize).min(8);
-    match idx {
-        0 => " ",
-        1 => "▁",
-        2 => "▂",
-        3 => "▃",
-        4 => "▄",
-        5 => "▅",
-        6 => "▆",
-        7 => "▇",
-        _ => "█",
-    }
+        ),
+    ]))
+    .block(Block::default().borders(Borders::ALL));
+    f.render_widget(hol_box, sections[2]);
 }
 
 fn render_lesson_menu(f: &mut Frame, state: &UiState) {

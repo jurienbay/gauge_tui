@@ -46,18 +46,3 @@ pub fn wrap_angle(mut a: f64) -> f64 {
     }
     a
 }
-
-pub fn clock_glyph(angle: f64) -> &'static str {
-    let a = wrap_angle(angle);
-    let sector = (((a + PI) / (2.0 * PI) * 8.0).round() as usize) % 8;
-    match sector {
-        0 => "←",
-        1 => "↙",
-        2 => "↓",
-        3 => "↘",
-        4 => "→",
-        5 => "↗",
-        6 => "↑",
-        _ => "↖",
-    }
-}
