@@ -2,6 +2,7 @@ pub mod d3;
 pub mod dihedral;
 pub mod su2;
 pub mod u1;
+pub mod plaquette2d;
 
 use crate::lesson::GoalCondition;
 use ratatui::widgets::canvas::Context;
@@ -84,4 +85,14 @@ pub trait GaugeModel {
 
     /// Paint the lattice sites, gauge links, central holonomy core, and optional `[t]` transport ghost.
     fn paint_canvas(&self, ctx: &mut Context, cursor: usize, transport: Option<TransportAnim>);
+
+    /// Total selectable cursor positions (defaults to `2 * len()` for 1D rings).
+    fn selectable_count(&self) -> usize {
+        self.len() * 2
+    }
+
+    /// Map a cursor position to its underlying site index (used by `[g]` and `[t]`).
+    fn site_for_cursor(&self, cursor: usize) -> usize {
+        cursor / 2
+    }
 }

@@ -174,7 +174,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 continue;
             }
 
-            let total_items = app.model.len() * 2;
+            let total_items = app.model.selectable_count();
             match key.code {
                 KeyCode::Char('q') | KeyCode::Esc => break,
                 KeyCode::Char('m') => app.open_menu(),
@@ -197,7 +197,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
                 KeyCode::Char('g') => {
-                    app.feedback = app.model.local_gauge_transform(app.cursor / 2);
+                    let site = app.model.site_for_cursor(app.cursor);
+                    app.feedback = app.model.local_gauge_transform(site);
                     app.record_completion();
                 }
                 KeyCode::Char('f') => {
@@ -205,15 +206,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     app.record_completion();
                 }
                 KeyCode::Char('t') => {
-                    let from_site = app.cursor / 2;
-                    let to_site = (from_site + 1) % app.model.len();
+                    let from_site = app.model.site_for_cursor(app.cursor);
                     app.transport = Some(TransportAnim {
                         from_site,
                         progress: 0.0,
                     });
-                    app.feedback = format!(
-                        "Parallel-transporting S{from_site} across link A{from_site} -> S{to_site}!"
-                    );
+                    app.feedback = format!("Parallel-transporting around loop from S{from_site}!");
                 }
                 KeyCode::Char('n') => app.step_relative(1),
                 KeyCode::Char('p') => app.step_relative(-1),

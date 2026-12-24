@@ -64,6 +64,14 @@ pub enum GoalCondition {
     /// Complete when gauge-invariant Wilson loop trace (1/2)Tr(W) drops at or below `max_half_trace`.
     Su2WilsonTraceBelow { max_half_trace: f64 },
 
+    // --- 2D Plaquette Grid goals ---
+    /// Complete when all 4 plaquette curls F_xy are ~0 while naive tension >= `min_naive` (2D pure gauge).
+    PlaquetteCurlZeroWithNaiveAbove { min_naive: f64 },
+    /// Complete when `target_plaquette` encloses curl >= `min_flux` while all other plaquettes have F_xy ~ 0.
+    PlaquetteFluxLocalized { target_plaquette: usize, min_flux: f64 },
+    /// Complete when the 8 spanning-tree links (H0, H1, V0..V5) are gauge-fixed near 0.
+    PlaquetteGaugeFixed,
+
     // --- Shared ---
     /// Always satisfied (used for free-exploration and orientation steps).
     Observe,
@@ -78,6 +86,7 @@ pub enum LatticeMode {
     D3,
     D4,
     Su2,
+    Plaquette2d,
 }
 
 impl LessonPack {
@@ -104,6 +113,7 @@ impl LessonPack {
                 let l: Vec<u8> = step.initial_links.iter().map(|&v| v as u8).collect();
                 Box::new(crate::models::su2::Su2Model::from_codes(&s, &l))
             }
+            LatticeMode::Plaquette2d => Box::new(crate::models::plaquette2d::Plaquette2DModel::new(step.initial_sites.clone(), step.initial_links.clone()))
         }
     }
 }

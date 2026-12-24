@@ -1,0 +1,74 @@
+mode: plaquette2d
+title: "2D Plaquette Grid: Magnetic Field Curls (F_μν)"
+steps:
+  - id: "p2d_01_meet_plaquettes"
+    title: "1. Elementary Squares (Plaquettes) & Local Curl"
+    analogy: >
+      Think of a city block surrounded by 4 one-way streets. Walking counter-clockwise
+      around the block and adding up the street tilts measures the local "curl"
+      (magnetic field F_xy) piercing just that single block!
+    concept: >
+      The 3×3 site grid (S0..S8) forms 4 square plaquettes (P0..P3). Press [t] on any
+      site to watch a ghost clock walk counter-clockwise around its 1×1 square—when it
+      returns to the start, any rotation mismatch equals the local magnetic curl F_xy!
+    task: >
+      Press [t] on [S0] to watch a plaquette loop, then move onto Link H0 or V0 and
+      press ↑ to inject magnetic flux into plaquette P0(BL)!
+    initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    initial_links: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    goal:
+      type: observe
+
+  - id: "p2d_02_localized_magnetic_field"
+    title: "2. Localizing a Magnetic Field to One Plaquette"
+    analogy: >
+      A thin bar magnet poking straight through the top-right square P3(TR) creates
+      a strong magnetic curl inside P3, while the neighboring squares P0, P1, and P2
+      remain completely field-free (F_xy = 0)!
+    concept: >
+      Notice how links V4 and H5 form the inner/upper boundaries of P3(TR). Adjusting
+      just the outer top link ─H5─ changes P3's curl without disturbing P0, P1, or P2!
+    task: >
+      Move the cursor onto Link ─H5─ (top-right horizontal edge) and press ↓ until
+      Plaquette P3(TR) shows curl >= +1.50 rad while P0, P1, and P2 stay at 0.00!
+    initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    initial_links: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    goal:
+      type: plaquette_flux_localized
+      target_plaquette: 3
+      min_flux: 1.5
+
+  - id: "p2d_03_2d_gauge_invariance"
+    title: "3. Local Gauge Twists Preserve Every Plaquette Curl"
+    analogy: >
+      If the person standing at the center crossroads S4 secretly rotates their compass,
+      all 4 roads meeting at S4 adjust together. Every single city block's net curl
+      around the perimeter stays 100% unchanged!
+    concept: >
+      Site S4 sits at the center of all 4 plaquettes. Pressing [g] on S4 twists S4 and
+      updates H2, H3, V1, and V4 simultaneously—so F_xy in P0, P1, P2, and P3 never budges!
+    task: >
+      Select center site [S4] and press [g] three times. Watch Red Naive tension spike
+      above 2.0 while Green Covariant tension and all 4 curls F_xy stay frozen at 0.00!
+    initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    initial_links: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    goal:
+      type: plaquette_curl_zero_with_naive_above
+      min_naive: 2.0
+
+  - id: "p2d_04_spanning_tree_fix"
+    title: "4. Spanning-Tree Gauge Fixing in 2D"
+    analogy: >
+      On a 2D grid, you can gauge away every vertical road plus the bottom horizontal
+      road (a "maximal spanning tree" of 8 roads). All 4 magnetic curls then appear
+      directly on the 4 remaining upper horizontal links!
+    concept: >
+      Here P0(BL) carries +0.75 rad of magnetic flux and P3(TR) carries -0.50 rad,
+      spread across several links. Pressing [f] zeroes out H0, H1, and V0..V5!
+    task: >
+      Press [f] to spanning-tree gauge-fix the 2D lattice, then verify that P0=+0.75
+      and P3=-0.50 are completely preserved on the remaining horizontal links!
+    initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    initial_links: [0.75, 0.0, 0.0, 0.0, 0.0, -0.50, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    goal:
+      type: plaquette_gauge_fixed
