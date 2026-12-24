@@ -1,10 +1,9 @@
-use crate::dihedral::{DihedralRing, D4};
-use crate::lattice::Lattice1D;
-use crate::su2::Su2Ring;
+use crate::models::GaugeModel;
 use serde::Deserialize;
 use std::fs;
 use std::path::Path;
 
+/// A thematic collection of interactive steps sharing a single symmetry group (`U1`, `D4`, or `Su2`).
 #[derive(Deserialize, Clone)]
 pub struct LessonPack {
     pub title: String,
@@ -13,6 +12,7 @@ pub struct LessonPack {
     pub mode: LatticeMode,
 }
 
+/// A single guided experiment with an everyday analogy, physics breakdown, initial state, and completion goal.
 #[derive(Deserialize, Clone)]
 pub struct LessonStep {
     pub id: String,
@@ -25,35 +25,44 @@ pub struct LessonStep {
     pub goal: GoalCondition,
 }
 
+/// Declarative goal conditions evaluated live against the active `GaugeModel`.
 #[derive(Deserialize, Clone)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum GoalCondition {
-    // --- U(1) goals ---
-    /// Complete when naive tension rises above threshold (intro step)
+    // --- U(1) Abelian Phase Ring Goals ---
+    /// Complete when naive tension rises above threshold (introduces neighbor gradient energy).
     NaiveTensionAbove { min: f64 },
-    /// Complete when covariant tension is below threshold
+    /// Complete when gauge-covariant tension drops at or below threshold (true physical relaxation).
     CovariantTensionBelow { max: f64 },
-    /// Complete when naive tension differs from covariant tension by at least `min_diff`
+    /// Complete when naive tension diverges from covariant tension by at least `min_diff` (proves gauge invariance).
     NaiveBreaksCovariant { min_diff: f64 },
-    /// Complete when first N-1 links are near zero while net flux remains non-zero
+    /// Complete when the first N-1 links are gauge-fixed near zero while closed-loop flux remains >= `min_flux`.
     FluxTrappedInLastLink { min_flux: f64 },
-    /// flux close to \(\Phi = \pi\) and extinguished the detector at S3.
+    /// Complete when enclosed flux approaches Φ = π and suppresses detector S3 intensity <= `max_detector`.
     DestructiveInterference { max_detector: f64 },
 
-    // --- D4 Dihedral goals ---
+    // --- D4 Dihedral Square Symmetry Goals ---
+    /// Complete when naive corner clashes across neighboring squares reach at least `min`.
     D4NaiveMismatchAbove { min: usize },
+    /// Complete when covariant clashes stay at 0 while naive clashes reach at least `min_naive`.
     D4CovariantZeroWithNaiveAbove { min_naive: usize },
+    /// Complete when links A0..A_{N-2} are gauge-fixed to R0 (identity) while loop holonomy W != R0.
     D4HolonomyNonTrivial,
 
-    // --- SU(2) Spinor goals ---
+    // --- SU(2) Non-Abelian Spinor Goals ---
+    /// Complete when naive spinor tension diverges from SU(2)-covariant tension by at least `min_diff`.
     Su2NaiveBreaksCovariant { min_diff: f64 },
+    /// Complete when SU(2)-covariant spinor tension drops at or below `max`.
     Su2CovariantBelow { max: f64 },
+    /// Complete when gauge-invariant Wilson loop trace (1/2)Tr(W) drops at or below `max_half_trace`.
     Su2WilsonTraceBelow { max_half_trace: f64 },
 
-    /// Always ready (observation step)
+    // --- Shared ---
+    /// Always satisfied (used for free-exploration and orientation steps).
     Observe,
 }
 
+/// Selects which lattice gauge theory engine instantiates a `LessonPack`.
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum LatticeMode {
@@ -63,61 +72,30 @@ pub enum LatticeMode {
     Su2,
 }
 
-
-impl LessonStep {
-    pub fn is_complete(&self, lattice: &Lattice1D) -> bool {
-        match self.goal {
-            GoalCondition::Observe => true,
-            GoalCondition::NaiveTensionAbove { min } => lattice.naive_tension() >= min,
-            GoalCondition::CovariantTensionBelow { max } => lattice.covariant_tension() <= max,
-            GoalCondition::NaiveBreaksCovariant { min_diff } => {
-                (lattice.naive_tension() - lattice.covariant_tension()).abs() >= min_diff
+impl LessonPack {
+    /// Factory method that constructs the concrete `GaugeModel` for `step_idx`.
+    pub fn build_model(&self, step_idx: usize) -> Box<dyn GaugeModel> {
+        let step = &self.steps[step_idx];
+        match self.mode {
+            LatticeMode::U1 => Box::new(crate::models::u1::U1Model::new(
+                step.initial_sites.clone(),
+                step.initial_links.clone(),
+            )),
+            LatticeMode::D4 => {
+                let s: Vec<u8> = step.initial_sites.iter().map(|&v| v as u8).collect();
+                let l: Vec<u8> = step.initial_links.iter().map(|&v| v as u8).collect();
+                Box::new(crate::models::dihedral::DihedralModel::from_codes(&s, &l))
             }
-            GoalCondition::FluxTrappedInLastLink { min_flux } => {
-                let n = lattice.len();
-                let prefix_zero = lattice.link_angles[..n - 1]
-                    .iter()
-                    .all(|&a| a.abs() < 0.05);
-                prefix_zero && lattice.net_flux().abs() >= min_flux
+            LatticeMode::Su2 => {
+                let s: Vec<u8> = step.initial_sites.iter().map(|&v| v as u8).collect();
+                let l: Vec<u8> = step.initial_links.iter().map(|&v| v as u8).collect();
+                Box::new(crate::models::su2::Su2Model::from_codes(&s, &l))
             }
-            GoalCondition::DestructiveInterference { max_detector } => {
-                lattice.detector_visibility() <= max_detector
-            }
-            _ => false,
-        }
-    }
-
-    pub fn is_complete_d4(&self, ring: &DihedralRing) -> bool {
-        match self.goal {
-            GoalCondition::Observe => true,
-            GoalCondition::D4NaiveMismatchAbove { min } => ring.naive_mismatch() >= min,
-            GoalCondition::D4CovariantZeroWithNaiveAbove { min_naive } => {
-                ring.covariant_mismatch() == 0 && ring.naive_mismatch() >= min_naive
-            }
-            GoalCondition::D4HolonomyNonTrivial => {
-                let n = ring.len();
-                let prefix_id = ring.links[..n - 1].iter().all(|&u| u == D4::IDENTITY);
-                prefix_id && ring.loop_holonomy() != D4::IDENTITY
-            }
-            _ => false,
-        }
-    }
-
-    pub fn is_complete_su2(&self, ring: &Su2Ring) -> bool {
-        match self.goal {
-            GoalCondition::Observe => true,
-            GoalCondition::Su2NaiveBreaksCovariant { min_diff } => {
-                (ring.naive_tension() - ring.covariant_tension()).abs() >= min_diff
-            }
-            GoalCondition::Su2CovariantBelow { max } => ring.covariant_tension() <= max,
-            GoalCondition::Su2WilsonTraceBelow { max_half_trace } => {
-                ring.loop_holonomy().half_trace() <= max_half_trace
-            }
-            _ => false,
         }
     }
 }
 
+/// Scans `dir` for `.yml`/`.yaml` lesson packs in sorted filename order.
 pub fn load_all_packs(dir: &str) -> Result<Vec<LessonPack>, String> {
     let dir_path = Path::new(dir);
     let mut entries: Vec<_> = fs::read_dir(dir_path)
