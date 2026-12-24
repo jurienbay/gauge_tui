@@ -27,6 +27,7 @@ struct App {
     menu_cursor: usize,
     completed_ids: HashSet<String>,
     transport: Option<TransportAnim>,
+    math_open: bool,
 }
 
 impl App {
@@ -43,6 +44,7 @@ impl App {
             menu_cursor: 0,
             completed_ids: HashSet::new(),
             transport: None,
+            math_open: false,
         };
         app.record_completion();
         app
@@ -133,6 +135,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 menu_cursor: app.menu_cursor,
                 completed_ids: &app.completed_ids,
                 transport: app.transport,
+                math_open: app.math_open,
             };
             render(f, &state);
         })?;
@@ -174,8 +177,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 continue;
             }
 
+            if app.math_open {
+                match key.code {
+                    KeyCode::Esc | KeyCode::Char('e') | KeyCode::Char('q') => app.math_open = false,
+                    _ => {}
+                }
+                continue;
+            }
+
             let total_items = app.model.selectable_count();
             match key.code {
+                KeyCode::Char('e') => app.math_open = !app.math_open,
                 KeyCode::Char('q') | KeyCode::Esc => break,
                 KeyCode::Char('m') => app.open_menu(),
                 KeyCode::Right | KeyCode::Char('l') => app.cursor = (app.cursor + 1) % total_items,

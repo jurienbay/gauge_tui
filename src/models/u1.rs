@@ -487,4 +487,63 @@ impl GaugeModel for U1Model {
             );
         }
     }
+
+    fn live_equations(&self, cursor: usize) -> crate::models::LiveEquations {
+        let n = self.len();
+        let i = (cursor / 2) % n;
+        let next = (i + 1) % n;
+        let t0 = self.site_phases[i];
+        let t1 = self.site_phases[next];
+        let a = self.link_angles[i];
+
+        let raw_diff = Complex::from_polar(1.0, t1)
+            .sub(Complex::from_polar(1.0, t0))
+            .norm_sq();
+        let cov_diff = Complex::from_polar(1.0, -a)
+            .mul(Complex::from_polar(1.0, t1))
+            .sub(Complex::from_polar(1.0, t0))
+            .norm_sq();
+
+        crate::models::LiveEquations {
+            naive_line: format!(
+                "Naive (Red):     |ψ{next} - ψ{i}|²        = |e^(i·{:+.2}) - e^(i·{:+.2})|²             = {raw_diff:.3}",
+                t1, t0
+            ),
+            covariant_line: format!(
+                "Covariant (Grn): |e^(-iA{i})ψ{next} - ψ{i}|² = |e^(-i·{:+.2})e^(i·{:+.2}) - e^(i·{:+.2})|² = {cov_diff:.3}",
+                a, t1, t0
+            ),
+        }
+    }
+
+    fn math_deep_dive(&self, cursor: usize) -> Vec<String> {
+        let n = self.len();
+        let i = (cursor / 2) % n;
+        let flux = self.net_flux();
+        let det = self.detector_visibility();
+        vec![
+            "U(1) LATTICE ELECTRODYNAMICS — GAUGE INVARIANCE & HOLONOMY".into(),
+            "".into(),
+            "1. Why Ordinary Differences Fail Under Local Phase Twists ψ_x → e^(iα_x) ψ_x:".into(),
+            "   ψ_{x+1} − ψ_x  →  e^(iα_{x+1}) ψ_{x+1} − e^(iα_x) ψ_x   (NOT covariant when α_{x+1} ≠ α_x)".into(),
+            "".into(),
+            "2. Introducing the Gauge Connection U_x = e^(−i A_x) with A_x → A_x + (α_{x+1} − α_x):".into(),
+            "   U'_x ψ'_{x+1} − ψ'_x = e^(−iA_x − iα_{x+1} + iα_x) e^(iα_{x+1}) ψ_{x+1} − e^(iα_x) ψ_x".into(),
+            "                        = e^(iα_x) [ e^(−iA_x) ψ_{x+1} − ψ_x ]   (Exact cancellation!)".into(),
+            "".into(),
+            "3. Closed-Loop Wilson Holonomy & Aharonov–Bohm Interference:".into(),
+            format!(
+                "   W = ∏ e^(−i A_k) = e^(−iΦ)   with   Φ = {:+.3} rad   |   Detector S3 = cos²(Φ/2) = {:.1}%",
+                flux,
+                det * 100.0
+            ),
+            format!(
+                "   Active Edge A{i}:  θ{i} = {:+.2} rad,  A{i} = {:+.2} rad,  θ{} = {:+.2} rad",
+                self.site_phases[i],
+                self.link_angles[i],
+                (i + 1) % n,
+                self.site_phases[(i + 1) % n]
+            ),
+        ]
+    }
 }

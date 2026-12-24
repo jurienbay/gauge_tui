@@ -570,4 +570,79 @@ impl GaugeModel for D3Model {
             }
         }
     }
+
+    fn live_equations(&self, cursor: usize) -> crate::models::LiveEquations {
+        let n = self.len();
+        if n < 3 || self.links.len() < n {
+            let s0 = self.sites[0];
+            let cmp = if n >= 2 {
+                format!(
+                    "S0 = {} ({})   vs.   S1 = {} ({})",
+                    s0.label().trim(),
+                    s0.word(),
+                    self.sites[1].label().trim(),
+                    self.sites[1].word()
+                )
+            } else {
+                format!("Current element: {} = {}   |   Vertices: {:?}", s0.label().trim(), s0.word(), s0.vertices())
+            };
+            return crate::models::LiveEquations {
+                naive_line: "Group Presentation:  D₃ = ⟨ r, s | r³ = e,  s² = e,  s·r = r²·s ⟩".into(),
+                covariant_line: cmp,
+            };
+        }
+        let i = (cursor / 2) % n;
+        let next = (i + 1) % n;
+        let s_i = self.sites[i];
+        let s_next = self.sites[next];
+        let u_i = self.links[i];
+        let transported = u_i.mul(s_i);
+        let raw_c = s_i.vertex_mismatch(s_next);
+        let cov_c = transported.vertex_mismatch(s_next);
+
+        crate::models::LiveEquations {
+            naive_line: format!(
+                "Naive (Red):     s{i} vs s{next}     = {} vs {}  → {raw_c} vertex clashes",
+                s_i.label().trim(),
+                s_next.label().trim()
+            ),
+            covariant_line: format!(
+                "Covariant (Grn): U{i}·s{i} vs s{next} = {}·{} (={}) vs {}  → {cov_c} clashes!",
+                u_i.label().trim(),
+                s_i.label().trim(),
+                transported.label().trim(),
+                s_next.label().trim()
+            ),
+        }
+    }
+
+    fn math_deep_dive(&self, cursor: usize) -> Vec<String> {
+        let elems = [
+            D3::from_code(0),
+            D3::from_code(1),
+            D3::from_code(2),
+            D3::from_code(3),
+            D3::from_code(4),
+            D3::from_code(5),
+        ];
+        let active = self.sites[(cursor / 2) % self.len()];
+        let mut lines = vec![
+            "DIHEDRAL GROUP D₃ — CAYLEY MULTIPLICATION TABLE (row · col)".into(),
+            "Notice table is NOT symmetric across diagonal: r·s = F240 ≠ s·r = F120 (Non-Abelian!)".into(),
+            "".into(),
+            "  row\\col |   R0     R120   R240   F0     F120   F240".into(),
+            " ---------+-------------------------------------------".into(),
+        ];
+        for r in elems {
+            let row_str: Vec<String> = elems
+                .iter()
+                .map(|&c| format!("{:<6}", r.mul(c).label().trim()))
+                .collect();
+            let mark = if r == active { ">" } else { " " };
+            lines.push(format!("{mark} {:<7} | {}", r.label().trim(), row_str.join(" ")));
+        }
+        lines.push("".into());
+        lines.push("Generator Laws:  r = +120° spin,  s = flip,  r³ = s² = R0,  s·r = r²·s".into());
+        lines
+    }
 }

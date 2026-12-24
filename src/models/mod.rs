@@ -44,6 +44,13 @@ pub struct ModelTelemetry {
     pub holonomy_summary: String,
 }
 
+pub struct LiveEquations {
+    /// Line 1 shown in Red (Naive / non-covariant calculation at cursor)
+    pub naive_line: String,
+    /// Line 2 shown in Green (Gauge-covariant calculation at cursor)
+    pub covariant_line: String,
+}
+
 /// Unified interface implemented by every lattice gauge theory model (`D4`, `U1`, `Su2`, etc.).
 /// Keeps `main.rs` and `ui/` completely decoupled from group-specific math.
 pub trait GaugeModel {
@@ -95,4 +102,10 @@ pub trait GaugeModel {
     fn site_for_cursor(&self, cursor: usize) -> usize {
         cursor / 2
     }
+
+    /// Live symbolic + numeric equations rendered directly below the canvas.
+    fn live_equations(&self, cursor: usize) -> LiveEquations;
+
+    /// Multi-line mathematical deep-dive (Cayley table, 2x2 matrices, or algebraic proof) for `[e]`.
+    fn math_deep_dive(&self, cursor: usize) -> Vec<String>;
 }

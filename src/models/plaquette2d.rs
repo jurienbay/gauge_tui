@@ -553,4 +553,60 @@ impl GaugeModel for Plaquette2DModel {
             }
         }
     }
+
+    fn live_equations(&self, cursor: usize) -> crate::models::LiveEquations {
+        let s = self.site_for_cursor(cursor);
+        let pr = (s / 3).min(1);
+        let pc = (s % 3).min(1);
+        let p_idx = pr * 2 + pc;
+
+        let bot = self.h_links[pr * 2 + pc];
+        let right = self.v_links[pr * 3 + (pc + 1)];
+        let top = self.h_links[(pr + 1) * 2 + pc];
+        let left = self.v_links[pr * 3 + pc];
+        let curl = self.plaquette_curl(pr, pc);
+
+        crate::models::LiveEquations {
+            naive_line: format!(
+                "Plaquette P{p_idx} Curl:  F_xy = H{}({:+.2}) + V{}({:+.2}) − H{}({:+.2}) − V{}({:+.2})",
+                pr * 2 + pc,
+                bot,
+                pr * 3 + pc + 1,
+                right,
+                (pr + 1) * 2 + pc,
+                top,
+                pr * 3 + pc,
+                left
+            ),
+            covariant_line: format!(
+                "Field Strength:    F_xy(P{p_idx}) = {:+.3} rad   |   Gauge-Invariant under all local twists!",
+                curl
+            ),
+        }
+    }
+
+    fn math_deep_dive(&self, _cursor: usize) -> Vec<String> {
+        let c = self.all_curls();
+        vec![
+            "2D LATTICE FIELD STRENGTH TENSOR F_μν (PLAQUETTE CURVATURE)".into(),
+            "".into(),
+            "1. Discrete Curl Around an Elementary 1×1 Square Plaquette:".into(),
+            "   U_□ = U_x(r) · U_y(r+x̂) · U_x†(r+ŷ) · U_y†(r) = exp(−i a² F_xy)".into(),
+            "   F_xy = Δ_x A_y − Δ_y A_x = H_bottom + V_right − H_top − V_left  (mod 2π)".into(),
+            "".into(),
+            "2. Why F_xy Is Strictly Gauge Invariant:".into(),
+            "   Under A_link → A_link + (α_end − α_start), each corner phase +α_i and −α_i".into(),
+            "   cancels around the closed 4-edge boundary (discrete Stokes' Theorem: ∮ A = ∬ F)!".into(),
+            "".into(),
+            "3. Current 2×2 Mesh Curvature Readout:".into(),
+            format!(
+                "   P2 (Top-Left)  = {:+.3} rad     |     P3 (Top-Right)    = {:+.3} rad",
+                c[2], c[3]
+            ),
+            format!(
+                "   P0 (Bot-Left)  = {:+.3} rad     |     P1 (Bot-Right)    = {:+.3} rad",
+                c[0], c[1]
+            ),
+        ]
+    }
 }

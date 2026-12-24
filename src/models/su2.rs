@@ -512,4 +512,56 @@ impl GaugeModel for Su2Model {
             );
         }
     }
+
+    fn live_equations(&self, cursor: usize) -> crate::models::LiveEquations {
+        let n = self.len();
+        let i = (cursor / 2) % n;
+        let next = (i + 1) % n;
+        let raw_d = self.sites[next].dist_sq(self.sites[i]);
+        let cov_d = self.sites[next].dist_sq(self.links[i].act(self.sites[i]));
+        let (lbl, ang) = self.links[i].summary();
+
+        crate::models::LiveEquations {
+            naive_line: format!(
+                "Naive (Red):     ‖ψ{next} - ψ{i}‖²     = {raw_d:.3}   (breaks under local SU(2) basis rotation)"
+            ),
+            covariant_line: format!(
+                "Covariant (Grn): ‖ψ{next} - U{i}ψ{i}‖²   = {cov_d:.3}   (U{i} = {} {:.0}° ∈ SU(2))",
+                lbl.trim(),
+                ang.to_degrees()
+            ),
+        }
+    }
+
+    fn math_deep_dive(&self, cursor: usize) -> Vec<String> {
+        let i = (cursor / 2) % self.len();
+        let u = self.links[i];
+        let sp = self.sites[i];
+        let hol = self.loop_holonomy();
+        vec![
+            "NON-ABELIAN SU(2) YANG–MILLS — EXPLICIT 2×2 UNITARY MATRICES".into(),
+            "".into(),
+            "1. Pauli Generators:  [σ_x, σ_y] = 2i σ_z  (non-commuting Lie algebra su(2))".into(),
+            "   U = q₀ I − i(q₁ σ_x + q₂ σ_y + q₃ σ_z)   with   det(U) = q₀² + q₁² + q₂² + q₃² = 1".into(),
+            "".into(),
+            format!("2. Explicit 2×2 Matrix for Selected Link U{i}:"),
+            format!(
+                "   [ {:+.3} {:+.3}i    {:+.3} {:+.3}i ]",
+                u.q0, -u.q3, -u.q2, -u.q1
+            ),
+            format!(
+                "   [ {:+.3} {:+.3}i    {:+.3} {:+.3}i ]",
+                u.q2, -u.q1, u.q0, u.q3
+            ),
+            "".into(),
+            format!(
+                "3. Selected Spinor ψ{i} = [ ({:+.2}{:+.2}i),  ({:+.2}{:+.2}i) ]ᵀ",
+                sp.up.re, sp.up.im, sp.down.re, sp.down.im
+            ),
+            format!(
+                "4. Gauge-Invariant Wilson Loop Trace:  ½ Tr(W) = q₀(W) = {:+.4}  (+1 = I, -1 = -I)",
+                hol.half_trace()
+            ),
+        ]
+    }
 }

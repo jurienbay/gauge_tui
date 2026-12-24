@@ -26,6 +26,7 @@ pub struct UiState<'a> {
     pub menu_cursor: usize,
     pub completed_ids: &'a HashSet<String>,
     pub transport: Option<TransportAnim>,
+    pub math_open: bool,
 }
 
 pub fn render(f: &mut Frame, state: &UiState) {
@@ -57,7 +58,7 @@ pub fn render(f: &mut Frame, state: &UiState) {
             pack.steps.len()
         )),
         Span::styled(
-            "[m] Lessons Menu  [n] Next  [p] Prev  [r] Reset  [q] Quit",
+            "[m] Lessons  [e] Math Proof  [n] Next  [p] Prev  [r] Reset  [q] Quit",
             Style::default().fg(Color::DarkGray),
         ),
     ]))
@@ -76,9 +77,11 @@ pub fn render(f: &mut Frame, state: &UiState) {
     // 3. Footer (Selected Inspector + Live Observation)
     render_footer(f, root[2], state);
 
-    // 4. Optional Lesson Menu Modal
+    // 4. Optional Overlays ([m] Lesson Menu or [e] Math Deep-Dive)
     if state.menu_open {
         render_lesson_menu(f, state);
+    } else if state.math_open {
+        render_math_modal(f, state);
     }
 }
 
@@ -158,9 +161,18 @@ fn render_lab_pane(
     tel: &crate::models::ModelTelemetry,
 ) {
     let constraints = if tel.show_tension_bars {
-        vec![Constraint::Min(14), Constraint::Length(3), Constraint::Length(3)]
+        vec![
+            Constraint::Min(12),   // Visual Canvas
+            Constraint::Length(4), // Live Algebra Strip (Naive vs Covariant equations)
+            Constraint::Length(3), // Tension Bars
+            Constraint::Length(3), // Holonomy Readout
+        ]
     } else {
-        vec![Constraint::Min(17), Constraint::Length(3)]
+        vec![
+            Constraint::Min(15),   // Large Solo/Pair Canvas
+            Constraint::Length(4), // Live Algebra Strip
+            Constraint::Length(3), // State Summary
+        ]
     };
 
     let sections = Layout::default()
@@ -183,6 +195,25 @@ fn render_lab_pane(
 
     f.render_widget(canvas, sections[0]);
 
+    // Live Algebra Strip (explicit plugged-in formulas)
+    let eq = state.model.live_equations(state.cursor);
+    let eq_box = Paragraph::new(vec![
+        Line::from(Span::styled(
+            format!(" {}", eq.naive_line),
+            Style::default().fg(Color::LightRed),
+        )),
+        Line::from(Span::styled(
+            format!(" {}", eq.covariant_line),
+            Style::default().fg(Color::LightGreen),
+        )),
+    ])
+    .block(
+        Block::default()
+            .title(" Live Mathematics (Press [e] for Full Proof & Tables) ")
+            .borders(Borders::ALL),
+    );
+    f.render_widget(eq_box, sections[1]);
+
     let hol_box = Paragraph::new(Line::from(Span::styled(
         format!(" {}", tel.holonomy_summary),
         Style::default().fg(Color::LightCyan),
@@ -190,11 +221,48 @@ fn render_lab_pane(
     .block(Block::default().borders(Borders::ALL));
 
     if tel.show_tension_bars {
-        ring_canvas::render_tension_bars(f, sections[1], tel);
-        f.render_widget(hol_box, sections[2]);
+        ring_canvas::render_tension_bars(f, sections[2], tel);
+        f.render_widget(hol_box, sections[3]);
     } else {
-        f.render_widget(hol_box, sections[1]);
+        f.render_widget(hol_box, sections[2]);
     }
+}
+
+fn render_math_modal(f: &mut Frame, state: &UiState) {
+    let popup = centered_rect(76, 74, f.area());
+    f.render_widget(Clear, popup);
+
+    let lines: Vec<Line> = state
+        .model
+        .math_deep_dive(state.cursor)
+        .into_iter()
+        .enumerate()
+        .map(|(idx, text)| {
+            let style = if idx == 0 {
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD)
+            } else if text.starts_with('>') {
+                Style::default()
+                    .fg(Color::Black)
+                    .bg(Color::Yellow)
+                    .add_modifier(Modifier::BOLD)
+            } else {
+                Style::default().fg(Color::White)
+            };
+            Line::from(Span::styled(format!(" {text}"), style))
+        })
+        .collect();
+
+    let modal = Paragraph::new(lines)
+        .wrap(Wrap { trim: false })
+        .block(
+            Block::default()
+                .title(" Mathematical Deep-Dive (Press [e] or Esc to Close) ")
+                .borders(Borders::ALL)
+                .border_style(Style::default().fg(Color::LightCyan)),
+        );
+    f.render_widget(modal, popup);
 }
 
 fn render_footer(f: &mut Frame, area: Rect, state: &UiState) {

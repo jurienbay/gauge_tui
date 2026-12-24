@@ -412,4 +412,58 @@ impl GaugeModel for DihedralModel {
             }
         }
     }
+
+    fn live_equations(&self, cursor: usize) -> crate::models::LiveEquations {
+        let n = self.len();
+        let i = (cursor / 2) % n;
+        let next = (i + 1) % n;
+        let s_i = self.sites[i];
+        let s_next = self.sites[next];
+        let u_i = self.links[i];
+        let transported = u_i.mul(s_i);
+        let raw_c = s_i.corner_mismatch(s_next);
+        let cov_c = transported.corner_mismatch(s_next);
+
+        crate::models::LiveEquations {
+            naive_line: format!(
+                "Naive (Red):     s{i} vs s{next}     = {} vs {}  → {raw_c} corner clashes",
+                s_i.label().trim(),
+                s_next.label().trim()
+            ),
+            covariant_line: format!(
+                "Covariant (Grn): U{i}·s{i} vs s{next} = {}·{} (={}) vs {}  → {cov_c} clashes!",
+                u_i.label().trim(),
+                s_i.label().trim(),
+                transported.label().trim(),
+                s_next.label().trim()
+            ),
+        }
+    }
+
+    fn math_deep_dive(&self, cursor: usize) -> Vec<String> {
+        let idx = (cursor / 2) % self.len();
+        let s = self.sites[idx];
+        let u = self.links[idx];
+        let prod = u.mul(s);
+        vec![
+            "DIHEDRAL GROUP D₄ — SQUARE SYMMETRY ALGEBRA (Order 8)".into(),
+            "".into(),
+            "1. Presentation:  D₄ = ⟨ r, s | r⁴ = e,  s² = e,  s·r = r³·s ⟩".into(),
+            "   • r = +90° rotation (4 elements: R0, R90, R180, R270)".into(),
+            "   • s = horizontal reflection (4 elements: F0, F90, F180, F270)".into(),
+            "".into(),
+            "2. Local Gauge Transformation Law at Site i:".into(),
+            "   s_i  →  g · s_i".into(),
+            "   U_i  →  U_i · g⁻¹     (outgoing link right-multiplies by g⁻¹)".into(),
+            "   U_{i-1} → g · U_{i-1} (incoming link left-multiplies by g)".into(),
+            "".into(),
+            format!(
+                "3. Live Check at Edge A{idx}:  U{idx} · s{idx} = {} · {} = {}  (corners {:?})",
+                u.label().trim(),
+                s.label().trim(),
+                prod.label().trim(),
+                prod.corners()
+            ),
+        ]
+    }
 }
