@@ -1,0 +1,71 @@
+mode: su2
+title: "Non-Abelian SU(2): 2-Component Spinors"
+steps:
+  - id: "su2_doublets"
+    title: "1. 2-Component Spinors & 2×2 Unitary Bridges"
+    analogy: >
+      In the weak nuclear force, particles come in pairs—like an up-quark and a
+      down-quark—forming a 2-component arrow called a SPINOR. Instead of turning a
+      1D clock hand, gauge fields now apply 2×2 unitary matrices that mix up and down!
+    concept: >
+      Yellow circles [S0..S5] show each spinor's Bloch direction (↑ = pure Up, ↓ = pure Down).
+      Magenta links ─A0..A5─ hold 2×2 SU(2) rotation matrices around Pauli axes σ_x, σ_y, σ_z.
+    task: >
+      Press [x] to switch between Pauli axes (σ_x, σ_y, σ_z), and ↑/↓ to rotate any
+      spinor or link matrix. Try pressing [t] to watch a 2×2 matrix transform a ghost spinor!
+    initial_sites: [0, 0, 0, 0, 0, 0]
+    initial_links: [0, 0, 0, 0, 0, 0]
+    goal:
+      type: observe
+
+  - id: "su2_local_isospin"
+    title: "2. Local SU(2) Gauge Invariance"
+    analogy: >
+      What one observer calls 'pure Up', a neighbor using rotated internal coordinates
+      calls a mix of 'Up + Down'. As long as the 2×2 link matrices between them absorb
+      that change of basis, physical spinor tension stays zero!
+    concept: >
+      Pressing [g] applies a local 2×2 unitary rotation G at site S_i AND updates U_i -> U_i G†
+      and U_{i-1} -> G U_{i-1}. Red Naive tension rises while Green Covariant tension stays 0!
+    task: >
+      Select [S2] and press [g] twice, then press [t] on [S1] to see link A1 rotate S1's
+      spinor into S2's tilted frame with zero physical tension!
+    initial_sites: [0, 0, 0, 0, 0, 0]
+    initial_links: [0, 0, 0, 0, 0, 0]
+    goal:
+      type: su2_naive_breaks_covariant
+      min_diff: 1.0
+
+  - id: "su2_non_abelian_commutator"
+    title: "3. Non-Abelian Order Matters (Rx·Ry ≠ Ry·Rx)"
+    analogy: >
+      Take a book: tilt it 90° forward (σ_x), then 90° sideways (σ_y). Now reset and do
+      sideways first, then forward—it ends up facing a completely different way!
+    concept: >
+      Here A0 = Rx(90°), A1 = Ry(90°), A2 = Rx(-90°), A3 = Ry(-90°). In U(1), +a +b -a -b = 0.
+      In SU(2), matrices do NOT commute, so the loop product W = A5·A4·A3·A2·A1·A0 ≠ I!
+    task: >
+      Press [f] to gauge-fix A0..A4 to the 2×2 identity I. Watch the leftover commutator
+      curvature pile onto ─A5─, keeping Wilson loop (1/2)Tr(W) < 0.80!
+    initial_sites: [0, 0, 0, 0, 0, 0]
+    initial_links: [1, 2, 1, 2, 0, 0]
+    goal:
+      type: su2_wilson_trace_below
+      max_half_trace: 0.80
+
+  - id: "su2_spinor_2pi_sign"
+    title: "4. Spin-1/2 Magic: A 360° Turn Flips the Sign (-I)"
+    analogy: >
+      Unlike an ordinary arrow that returns to itself after 360°, a quantum spin-1/2
+      particle picks up a minus sign (-1) after one full 360° turn—it takes 720° to return!
+    concept: >
+      In SU(2), a 360° (2π) rotation equals -I, which gives Wilson loop trace (1/2)Tr(W) = -1.00!
+      Right now A0 and A1 each hold Rx(180°), totaling a full 360° twist around the ring.
+    task: >
+      Press [f] to collapse A0..A4 to I and watch ─A5─ hold a full 360° twist with
+      Wilson loop (1/2)Tr(W) = -1.00!
+    initial_sites: [0, 0, 0, 0, 0, 0]
+    initial_links: [4, 4, 0, 0, 0, 0]
+    goal:
+      type: su2_wilson_trace_below
+      max_half_trace: -0.90

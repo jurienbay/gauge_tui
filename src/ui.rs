@@ -3,6 +3,7 @@ use crate::{
     lattice::{Element, Lattice1D},
     lesson::{LatticeMode, LessonPack, LessonStep},
     math::Complex,
+    su2::Su2Ring,
 };
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
@@ -30,6 +31,7 @@ pub struct UiState<'a> {
     pub step: &'a LessonStep,
     pub d4_ring: &'a DihedralRing,
     pub lattice: &'a Lattice1D,
+    pub su2_ring: &'a Su2Ring,
     pub cursor: usize,
     pub feedback: &'a str,
     pub menu_open: bool,
@@ -47,7 +49,7 @@ pub fn render(f: &mut Frame, state: &UiState) {
         .constraints([
             Constraint::Length(3), // Top bar
             Constraint::Min(18),   // Main split: Lesson Guide (left) + Visual Canvas (right)
-            Constraint::Length(3), // Bottom feedback bar
+            Constraint::Length(3), // Bottom two-column footer
         ])
         .split(f.area());
 
@@ -83,6 +85,7 @@ pub fn render(f: &mut Frame, state: &UiState) {
     match pack.mode {
         LatticeMode::U1 => render_u1_lab_pane(f, main_cols[1], state),
         LatticeMode::D4 => render_d4_lab_pane(f, main_cols[1], state),
+        LatticeMode::Su2 => render_su2_lab_pane(f, main_cols[1], state),
     }
 
     // 3. Two-Column Feedback Footer: Selected Inspector (left) + Live Observation (right)
@@ -99,6 +102,7 @@ fn render_lesson_pane(f: &mut Frame, area: Rect, state: &UiState) {
     let done = match pack.mode {
         LatticeMode::U1 => state.step.is_complete(state.lattice),
         LatticeMode::D4 => state.step.is_complete_d4(state.d4_ring),
+        LatticeMode::Su2 => state.step.is_complete_su2(state.su2_ring),
     };
 
     let badge = if done {
@@ -122,6 +126,9 @@ fn render_lesson_pane(f: &mut Frame, area: Rect, state: &UiState) {
         }
         LatticeMode::D4 => {
             "←/→ Select | ↑/↓ Rotate 90° | [x] Flip | [t] Transport | [g] Gauge Transform | [f] Fix"
+        }
+        LatticeMode::Su2 => {
+            "←/→ Select | ↑/↓ Rotate | [x] Switch Pauli Axis | [t] Transport | [g] Gauge | [f] Fix"
         }
     };
 
@@ -355,11 +362,9 @@ fn render_u1_lab_pane(f: &mut Frame, area: Rect, state: &UiState) {
                     // Clockwise pulse: 0 -> 1 -> 2 -> 3
                     let (ax0, ay0) = ring_site_pos(seg, n, ring_r);
                     let (ax1, ay1) = ring_site_pos((seg + 1) % n, n, ring_r);
-                    let px = ax0 + (ax1 - ax0) * frac;
-                    let py = ay0 + (ay1 - ay0) * frac;
                     ctx.draw(&Circle {
-                        x: px,
-                        y: py,
+                        x: ax0 + (ax1 - ax0) * frac,
+                        y: ay0 + (ay1 - ay0) * frac,
                         radius: 4.5,
                         color: Color::LightCyan,
                     });
@@ -369,11 +374,9 @@ fn render_u1_lab_pane(f: &mut Frame, area: Rect, state: &UiState) {
                     let ccw_to = (n - seg - 1) % n;
                     let (bx0, by0) = ring_site_pos(ccw_from, n, ring_r);
                     let (bx1, by1) = ring_site_pos(ccw_to, n, ring_r);
-                    let qx = bx0 + (bx1 - bx0) * frac;
-                    let qy = by0 + (by1 - by0) * frac;
                     ctx.draw(&Circle {
-                        x: qx,
-                        y: qy,
+                        x: bx0 + (bx1 - bx0) * frac,
+                        y: by0 + (by1 - by0) * frac,
                         radius: 4.5,
                         color: Color::LightCyan,
                     });
@@ -497,13 +500,11 @@ fn render_u1_lab_pane(f: &mut Frame, area: Rect, state: &UiState) {
 
                 // Clock hand vector inside the circle
                 let hand_len = site_r - 2.5;
-                let hx = cx + hand_len * phase.cos();
-                let hy = cy + hand_len * phase.sin();
                 ctx.draw(&CanvasLine {
                     x1: cx,
                     y1: cy,
-                    x2: hx,
-                    y2: hy,
+                    x2: cx + hand_len * phase.cos(),
+                    y2: cy + hand_len * phase.sin(),
                     color: if is_sel { Color::White } else { Color::LightYellow },
                 });
 
@@ -753,11 +754,7 @@ fn render_d4_lab_pane(f: &mut Frame, area: Rect, state: &UiState) {
                 } else {
                     format!("S{i}:{}", s.label().trim())
                 };
-                let ly = if cy >= 0.0 {
-                    t + 5.0
-                } else {
-                    b - 8.0
-                };
+                let ly = if cy >= 0.0 { t + 5.0 } else { b - 8.0 };
                 ctx.print(
                     cx - 13.0,
                     ly,
@@ -890,6 +887,325 @@ fn render_d4_lab_pane(f: &mut Frame, area: Rect, state: &UiState) {
     f.render_widget(hol_box, sections[2]);
 }
 
+// ============================================================================
+// NON-ABELIAN SU(2) SPINOR FULL-CANVAS VISUALIZER (Bloch Vectors & 2x2 Links)
+// ============================================================================
+fn render_su2_lab_pane(f: &mut Frame, area: Rect, state: &UiState) {
+    let sections = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Min(14),
+            Constraint::Length(3),
+            Constraint::Length(3),
+        ])
+        .split(area);
+
+    let ring = state.su2_ring;
+    let n = ring.len();
+    let selected = if state.cursor % 2 == 0 {
+        Element::Site(state.cursor / 2)
+    } else {
+        Element::Link(state.cursor / 2)
+    };
+    let hol = ring.loop_holonomy();
+    let half_tr = hol.half_trace();
+
+    let canvas = Canvas::default()
+        .block(
+            Block::default()
+                .title(format!(
+                    " SU(2) Spinor Ring — Active Generator: {} ([x] Switch Axis) ",
+                    ring.axis_name()
+                ))
+                .borders(Borders::ALL),
+        )
+        .marker(Marker::Braille)
+        .x_bounds([-115.0, 115.0])
+        .y_bounds([-105.0, 105.0])
+        .paint(|ctx| {
+            let ring_r = 68.0;
+            let site_r = 16.0;
+
+            // 1. Central Non-Abelian Wilson Loop Core: (1/2) Tr(W) in [-1, +1]
+            let tr_color = if half_tr > 0.85 {
+                Color::Cyan
+            } else if half_tr > -0.2 {
+                Color::Yellow
+            } else {
+                Color::LightRed
+            };
+            ctx.draw(&Circle {
+                x: 0.0,
+                y: 0.0,
+                radius: 17.0,
+                color: tr_color,
+            });
+            ctx.print(
+                -15.0,
+                2.0,
+                Span::styled(
+                    "½Tr(W)",
+                    Style::default()
+                        .fg(tr_color)
+                        .add_modifier(Modifier::BOLD),
+                ),
+            );
+            ctx.print(
+                -12.0,
+                -6.0,
+                Span::styled(
+                    format!("{:+.2}", half_tr),
+                    Style::default()
+                        .fg(tr_color)
+                        .add_modifier(Modifier::BOLD),
+                ),
+            );
+
+            // 2. 2x2 Unitary Link Matrices (A0..A5)
+            for i in 0..n {
+                let next = (i + 1) % n;
+                let (x0, y0) = ring_site_pos(i, n, ring_r);
+                let (x1, y1) = ring_site_pos(next, n, ring_r);
+
+                let dx = x1 - x0;
+                let dy = y1 - y0;
+                let dist = (dx * dx + dy * dy).sqrt().max(1.0);
+                let ux = dx / dist;
+                let uy = dy / dist;
+
+                let is_sel = selected == Element::Link(i);
+                let link_color = if is_sel {
+                    Color::LightMagenta
+                } else {
+                    Color::Magenta
+                };
+
+                ctx.draw(&CanvasLine {
+                    x1: x0 + ux * (site_r + 2.0),
+                    y1: y0 + uy * (site_r + 2.0),
+                    x2: x1 - ux * (site_r + 2.0),
+                    y2: y1 - uy * (site_r + 2.0),
+                    color: link_color,
+                });
+
+                let mx = (x0 + x1) * 0.5;
+                let my = (y0 + y1) * 0.5;
+                let (ax_lbl, ang) = ring.links[i].summary();
+                let out_len = (mx * mx + my * my).sqrt().max(1.0);
+                let lx = mx + (mx / out_len) * 14.0 - 13.0;
+                let ly = my + (my / out_len) * 10.0;
+                let tag = if is_sel {
+                    format!(">A{i}:{} {:.0}°<", ax_lbl.trim(), ang.to_degrees())
+                } else {
+                    format!("A{i}:{} {:.0}°", ax_lbl.trim(), ang.to_degrees())
+                };
+                ctx.print(
+                    lx,
+                    ly,
+                    Span::styled(
+                        tag,
+                        Style::default().fg(link_color).add_modifier(if is_sel {
+                            Modifier::BOLD
+                        } else {
+                            Modifier::empty()
+                        }),
+                    ),
+                );
+            }
+
+            // 3. Parallel Transport Ghost Spinor ([t] key)
+            if let Some(anim) = state.transport {
+                let i = anim.from_site % n;
+                let next = (i + 1) % n;
+                let (x0, y0) = ring_site_pos(i, n, ring_r);
+                let (x1, y1) = ring_site_pos(next, n, ring_r);
+
+                let t = anim.progress.clamp(0.0, 1.0);
+                let ease = t * t * (3.0 - 2.0 * t);
+                let gx = x0 + (x1 - x0) * ease;
+                let gy = y0 + (y1 - y0) * ease;
+
+                let shown_spinor = if t < 0.5 {
+                    ring.sites[i]
+                } else {
+                    ring.links[i].act(ring.sites[i])
+                };
+                let (bx, _by, bz) = shown_spinor.bloch_vector();
+                let hand_len = site_r - 3.5;
+
+                ctx.draw(&Circle {
+                    x: gx,
+                    y: gy,
+                    radius: site_r - 3.0,
+                    color: Color::LightCyan,
+                });
+                ctx.draw(&CanvasLine {
+                    x1: gx,
+                    y1: gy,
+                    x2: gx + hand_len * bx,
+                    y2: gy + hand_len * bz,
+                    color: Color::LightCyan,
+                });
+
+                if t >= 0.75 {
+                    let transported = ring.links[i].act(ring.sites[i]);
+                    let err = ring.sites[next].dist_sq(transported);
+                    let (msg, col) = if err < 0.03 {
+                        ("MATCH!", Color::LightGreen)
+                    } else {
+                        ("MISMATCH!", Color::LightRed)
+                    };
+                    ctx.draw(&Circle {
+                        x: x1,
+                        y: y1,
+                        radius: site_r + 5.0,
+                        color: col,
+                    });
+                    ctx.print(
+                        x1 - 12.0,
+                        y1 + site_r + 12.0,
+                        Span::styled(msg, Style::default().fg(col).add_modifier(Modifier::BOLD)),
+                    );
+                }
+            }
+
+            // 4. Sites (S0..S5): 2-Component Spinor Bloch Projections (bx = <σ_x>, bz = <σ_z>)
+            for i in 0..n {
+                let (cx, cy) = ring_site_pos(i, n, ring_r);
+                let is_sel = selected == Element::Site(i);
+                let spinor = ring.sites[i];
+                let (bx, by, bz) = spinor.bloch_vector();
+                let p_up = spinor.up.norm_sq();
+
+                let site_color = if is_sel {
+                    Color::LightYellow
+                } else {
+                    Color::Yellow
+                };
+                ctx.draw(&Circle {
+                    x: cx,
+                    y: cy,
+                    radius: site_r,
+                    color: site_color,
+                });
+                if is_sel {
+                    ctx.draw(&Circle {
+                        x: cx,
+                        y: cy,
+                        radius: site_r - 2.0,
+                        color: Color::White,
+                    });
+                }
+
+                // Bloch arrow in (X, Z) plane; if arrow points mostly along ±Y, draw inner ring
+                let hand_len = site_r - 2.5;
+                let proj_len = (bx * bx + bz * bz).sqrt();
+                if proj_len > 0.15 {
+                    ctx.draw(&CanvasLine {
+                        x1: cx,
+                        y1: cy,
+                        x2: cx + hand_len * bx,
+                        y2: cy + hand_len * bz,
+                        color: if is_sel { Color::White } else { Color::LightYellow },
+                    });
+                } else {
+                    ctx.draw(&Circle {
+                        x: cx,
+                        y: cy,
+                        radius: 4.5,
+                        color: if by >= 0.0 { Color::Cyan } else { Color::Magenta },
+                    });
+                }
+
+                let label = if is_sel {
+                    format!(">[S{i}] ↑{:.0}%<", p_up * 100.0)
+                } else {
+                    format!("S{i} ↑{:.0}%", p_up * 100.0)
+                };
+                let lx = cx - 14.0;
+                let ly = if cy >= 0.0 {
+                    cy + site_r + 6.0
+                } else {
+                    cy - site_r - 9.0
+                };
+                ctx.print(
+                    lx,
+                    ly,
+                    Span::styled(
+                        label,
+                        Style::default()
+                            .fg(site_color)
+                            .add_modifier(if is_sel {
+                                Modifier::BOLD
+                            } else {
+                                Modifier::empty()
+                            }),
+                    ),
+                );
+            }
+        });
+
+    f.render_widget(canvas, sections[0]);
+
+    // 5. Naive vs Covariant Spinor Tension Bars
+    let bar_cols = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
+        .split(sections[1]);
+
+    let max_e = 4.0 * n as f64;
+    let naive = ring.naive_tension();
+    let cov = ring.covariant_tension();
+
+    let naive_bar = Gauge::default()
+        .block(
+            Block::default()
+                .title(" Naive Spinor Tension (Fooled!) ")
+                .borders(Borders::ALL),
+        )
+        .gauge_style(Style::default().fg(Color::Red))
+        .ratio((naive / max_e).clamp(0.0, 1.0))
+        .label(format!("{:.3}", naive));
+
+    let cov_bar = Gauge::default()
+        .block(
+            Block::default()
+                .title(" True Covariant Tension (SU(2) Invariant!) ")
+                .borders(Borders::ALL),
+        )
+        .gauge_style(Style::default().fg(Color::Green))
+        .ratio((cov / max_e).clamp(0.0, 1.0))
+        .label(format!("{:.3}", cov));
+
+    f.render_widget(naive_bar, bar_cols[0]);
+    f.render_widget(cov_bar, bar_cols[1]);
+
+    // 6. Non-Abelian Wilson Loop Telemetry
+    let (hol_lbl, hol_ang) = hol.summary();
+    let telemetry = Paragraph::new(Line::from(vec![
+        Span::raw(" Wilson Loop W = A5·A4·A3·A2·A1·A0 ≈ "),
+        Span::styled(
+            format!("{} ({:.0}°)", hol_lbl.trim(), hol_ang.to_degrees()),
+            Style::default()
+                .fg(Color::LightCyan)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::raw("   |   Gauge-Invariant ½Tr(W) = "),
+        Span::styled(
+            format!("{:+.3}", half_tr),
+            Style::default()
+                .fg(Color::LightCyan)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            "  (+1 = I, -1 = -I spinor flip)",
+            Style::default().fg(Color::DarkGray),
+        ),
+    ]))
+    .block(Block::default().borders(Borders::ALL));
+    f.render_widget(telemetry, sections[2]);
+}
+
 fn render_lesson_menu(f: &mut Frame, state: &UiState) {
     let popup = centered_rect(68, 72, f.area());
     f.render_widget(Clear, popup);
@@ -992,10 +1308,7 @@ fn render_footer(f: &mut Frame, area: Rect, state: &UiState) {
                             .fg(Color::LightYellow)
                             .add_modifier(Modifier::BOLD),
                     ),
-                    Span::styled(
-                        "• Matter phase",
-                        Style::default().fg(Color::DarkGray),
-                    ),
+                    Span::styled("• Matter phase", Style::default().fg(Color::DarkGray)),
                 ])
             } else {
                 let rad = state.lattice.link_angles[idx];
@@ -1066,6 +1379,54 @@ fn render_footer(f: &mut Frame, area: Rect, state: &UiState) {
                     ),
                     Span::styled(
                         format!("• S{idx}→S{next} rule"),
+                        Style::default().fg(Color::DarkGray),
+                    ),
+                ])
+            }
+        }
+        LatticeMode::Su2 => {
+            let n = state.su2_ring.len();
+            let next = (idx + 1) % n;
+            if is_site {
+                let sp = state.su2_ring.sites[idx];
+                let (bx, by, bz) = sp.bloch_vector();
+                Line::from(vec![
+                    Span::styled(
+                        format!(" Site S{idx} "),
+                        Style::default()
+                            .fg(Color::Black)
+                            .bg(Color::Yellow)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        format!(" ↑{:.0}% ↓{:.0}% ", sp.up.norm_sq() * 100.0, sp.down.norm_sq() * 100.0),
+                        Style::default()
+                            .fg(Color::LightYellow)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        format!("• Bloch ({:+.1},{:+.1},{:+.1})", bx, by, bz),
+                        Style::default().fg(Color::DarkGray),
+                    ),
+                ])
+            } else {
+                let (lbl, ang) = state.su2_ring.links[idx].summary();
+                Line::from(vec![
+                    Span::styled(
+                        format!(" Link A{idx} "),
+                        Style::default()
+                            .fg(Color::Black)
+                            .bg(Color::Magenta)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        format!(" {} {:.0}° ", lbl.trim(), ang.to_degrees()),
+                        Style::default()
+                            .fg(Color::LightMagenta)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        format!("• S{idx}→S{next} 2×2 SU(2)"),
                         Style::default().fg(Color::DarkGray),
                     ),
                 ])

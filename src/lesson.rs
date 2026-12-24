@@ -1,5 +1,6 @@
 use crate::dihedral::{DihedralRing, D4};
 use crate::lattice::Lattice1D;
+use crate::su2::Su2Ring;
 use serde::Deserialize;
 use std::fs;
 use std::path::Path;
@@ -44,6 +45,11 @@ pub enum GoalCondition {
     D4CovariantZeroWithNaiveAbove { min_naive: usize },
     D4HolonomyNonTrivial,
 
+    // --- SU(2) Spinor goals ---
+    Su2NaiveBreaksCovariant { min_diff: f64 },
+    Su2CovariantBelow { max: f64 },
+    Su2WilsonTraceBelow { max_half_trace: f64 },
+
     /// Always ready (observation step)
     Observe,
 }
@@ -54,6 +60,7 @@ pub enum LatticeMode {
     #[default]
     U1,
     D4,
+    Su2,
 }
 
 
@@ -91,6 +98,20 @@ impl LessonStep {
                 let n = ring.len();
                 let prefix_id = ring.links[..n - 1].iter().all(|&u| u == D4::IDENTITY);
                 prefix_id && ring.loop_holonomy() != D4::IDENTITY
+            }
+            _ => false,
+        }
+    }
+
+    pub fn is_complete_su2(&self, ring: &Su2Ring) -> bool {
+        match self.goal {
+            GoalCondition::Observe => true,
+            GoalCondition::Su2NaiveBreaksCovariant { min_diff } => {
+                (ring.naive_tension() - ring.covariant_tension()).abs() >= min_diff
+            }
+            GoalCondition::Su2CovariantBelow { max } => ring.covariant_tension() <= max,
+            GoalCondition::Su2WilsonTraceBelow { max_half_trace } => {
+                ring.loop_holonomy().half_trace() <= max_half_trace
             }
             _ => false,
         }

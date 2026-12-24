@@ -2,6 +2,7 @@ mod dihedral;
 mod lattice;
 mod lesson;
 mod math;
+mod su2;
 mod ui;
 
 use crossterm::{
@@ -16,6 +17,7 @@ use ratatui::{backend::CrosstermBackend, Terminal};
 use std::collections::HashSet;
 use std::io;
 use std::time::Duration;
+use su2::{Su2, Su2Ring};
 use ui::{render, UiState};
 
 struct App {
@@ -24,6 +26,7 @@ struct App {
     step_idx: usize,
     d4_ring: DihedralRing,
     lattice: Lattice1D,
+    su2_ring: Su2Ring,
     cursor: usize,
     feedback: String,
     menu_open: bool,
@@ -37,12 +40,14 @@ impl App {
         let first = &packs[0].steps[0];
         let lattice = Lattice1D::new(first.initial_sites.clone(), first.initial_links.clone());
         let d4_ring = Self::build_d4(first);
+        let su2_ring = Self::build_su2(first);
         Self {
             packs,
             pack_idx: 0,
             step_idx: 0,
             d4_ring,
             lattice,
+            su2_ring,
             cursor: 0,
             feedback: "Read the guide on the left, or press [m] to browse all lessons.".into(),
             menu_open: false,
@@ -56,6 +61,12 @@ impl App {
         let s_codes: Vec<u8> = step.initial_sites.iter().map(|&v| v as u8).collect();
         let l_codes: Vec<u8> = step.initial_links.iter().map(|&v| v as u8).collect();
         DihedralRing::from_codes(&s_codes, &l_codes)
+    }
+
+    fn build_su2(step: &lesson::LessonStep) -> Su2Ring {
+        let s_codes: Vec<u8> = step.initial_sites.iter().map(|&v| v as u8).collect();
+        let l_codes: Vec<u8> = step.initial_links.iter().map(|&v| v as u8).collect();
+        Su2Ring::from_codes(&s_codes, &l_codes)
     }
 
     fn current_mode(&self) -> LatticeMode {
@@ -72,6 +83,7 @@ impl App {
         let done = match mode {
             LatticeMode::U1 => step.is_complete(&self.lattice),
             LatticeMode::D4 => step.is_complete_d4(&self.d4_ring),
+            LatticeMode::Su2 => step.is_complete_su2(&self.su2_ring),
         };
         if done {
             self.completed_ids.insert(step.id.clone());
@@ -84,6 +96,7 @@ impl App {
         let step = &self.packs[pack_idx].steps[step_idx];
         self.lattice = Lattice1D::new(step.initial_sites.clone(), step.initial_links.clone());
         self.d4_ring = Self::build_d4(step);
+        self.su2_ring = Self::build_su2(step);
         self.cursor = 0;
         self.feedback = format!("Loaded [{}]: {}", self.packs[pack_idx].title, step.title);
         self.transport = None;
@@ -166,6 +179,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 step: app.current_step(),
                 d4_ring: &app.d4_ring,
                 lattice: &app.lattice,
+                su2_ring: &app.su2_ring,
                 cursor: app.cursor,
                 feedback: &app.feedback,
                 menu_open: app.menu_open,
@@ -222,6 +236,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let len = match app.current_mode() {
                 LatticeMode::U1 => app.lattice.len(),
                 LatticeMode::D4 => app.d4_ring.len(),
+                LatticeMode::Su2 => app.su2_ring.len(),
             };
             let total_items = len * 2;
 
@@ -247,6 +262,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             app.feedback =
                                 "Rotated selected tile +90°. Watch corner labels rearrange!".into();
                         }
+                        LatticeMode::Su2 => {
+                            app.su2_ring.rotate_selected(app.cursor, 0.45);
+                            app.feedback = format!(
+                                "Rotated selected SU(2) element around {} (+26°).",
+                                app.su2_ring.axis_name()
+                            );
+                        }
                     }
                     app.record_completion();
                 }
@@ -264,16 +286,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             app.feedback =
                                 "Rotated selected tile -90°. Watch corner labels rearrange!".into();
                         }
+                        LatticeMode::Su2 => {
+                            app.su2_ring.rotate_selected(app.cursor, -0.45);
+                            app.feedback = format!(
+                                "Rotated selected SU(2) element around {} (-26°).",
+                                app.su2_ring.axis_name()
+                            );
+                        }
                     }
                     app.record_completion();
                 }
-                KeyCode::Char('x') if app.current_mode() == LatticeMode::D4 => {
-                    app.d4_ring.flip_item(app.cursor);
-                    app.record_completion();
-                    app.feedback =
-                        "Flipped tile over! Try rotating before vs. after flipping to see non-Abelian order."
-                            .into();
-                }
+                KeyCode::Char('x') => match app.current_mode() {
+                    LatticeMode::D4 => {
+                        app.d4_ring.flip_item(app.cursor);
+                        app.record_completion();
+                        app.feedback =
+                            "Flipped tile over! Try rotating before vs. after flipping to see non-Abelian order."
+                                .into();
+                    }
+                    LatticeMode::Su2 => {
+                        app.su2_ring.cycle_axis();
+                        app.feedback = format!(
+                            "Switched active Pauli rotation axis to {} — try rotating around different axes!",
+                            app.su2_ring.axis_name()
+                        );
+                    }
+                    LatticeMode::U1 => {}
+                },
                 KeyCode::Char('g') => {
                     let site = app.cursor / 2;
                     match app.current_mode() {
@@ -287,6 +326,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             app.d4_ring.local_gauge_transform(site, D4::new(1, true));
                             app.feedback = format!(
                                 "Applied local D4 transform (F90) at Site {site}: Red clashes jumped, Green stayed at 0!"
+                            );
+                        }
+                        LatticeMode::Su2 => {
+                            app.su2_ring
+                                .local_gauge_transform(site, Su2::rot_axis(1, std::f64::consts::PI / 2.0));
+                            app.feedback = format!(
+                                "Applied local 2×2 SU(2) rotation Ry(90°) at Site {site}: Red Naive bar jumped, Green Covariant stayed invariant!"
                             );
                         }
                     }
@@ -306,16 +352,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 "Gauge-fixed A0..A4 to R0 (identity)! Any loop holonomy is trapped in A5."
                                     .into();
                         }
+                        LatticeMode::Su2 => {
+                            app.su2_ring.axial_gauge_fix();
+                            app.feedback =
+                                "Gauge-fixed A0..A4 to 2×2 identity I! Non-Abelian loop holonomy is trapped in A5."
+                                    .into();
+                        }
                     }
                     app.record_completion();
                 }
                 KeyCode::Char('t') => {
                     let from_site = app.cursor / 2;
-                    let n = match app.current_mode() {
-                        LatticeMode::U1 => app.lattice.len(),
-                        LatticeMode::D4 => app.d4_ring.len(),
-                    };
-                    let to_site = (from_site + 1) % n;
+                    let to_site = (from_site + 1) % len;
                     app.transport = Some(ui::TransportAnim {
                         from_site,
                         progress: 0.0,
