@@ -1,0 +1,77 @@
+title: "Pure Gauge vs. Real Magnetic Fields"
+steps:
+  - id: "illusion_of_a_field"
+    title: "1. Spot a 'Fake' Gauge Field (Pure Gauge)"
+    analogy: >
+      Imagine a road trip where every mile marker is misprinted, so it looks like
+      you're climbing uphill—even though the ground is completely flat. If the twists
+      around a closed loop add up to zero, the field is just a coordinate illusion!
+    concept: >
+      Right now links A0..A5 look messy (+0.50, -0.50, +0.75, -0.75, +0.25, -0.25),
+      yet Net Magnetic Flux Φ = 0.000! That means it is a "pure gauge" configuration
+      that can be completely erased without leaving a trace.
+    task: >
+      Press [f] to gauge-fix the ring. Because Φ = 0, watch ALL six links A0..A5
+      collapse to 0.000 simultaneously!
+    initial_sites: [0.0, 0.5, 0.0, 0.75, 0.0, 0.25]
+    initial_links: [0.5, -0.5, 0.75, -0.75, 0.25, -0.25]
+    goal:
+      type: covariant_tension_below
+      max: 0.05
+
+  - id: "why_pure_gauge_has_zero_energy"
+    title: "2. Pure Gauge Costs Zero Energy"
+    analogy: >
+      In nature, creating a real magnetic field costs energy—like charging an
+      electromagnet. Re-labeling your ruler costs zero energy, so the vacuum
+      (lowest-energy state) includes all pure-gauge configurations.
+    concept: >
+      Starting from empty space (all sites and links at 0.00), applying local gauge
+      twists [g] creates non-zero link values A_i, yet True Physical Tension stays
+      at 0.000 because the matter clocks rotate in lockstep with the links.
+    task: >
+      Move around the ring and press [g] on at least three different sites to create
+      a wild-looking link field while keeping True Physical Tension (Green) at 0.000.
+    initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    initial_links: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    goal:
+      type: naive_breaks_covariant
+      min_diff: 1.5
+
+  - id: "aharonov_bohm_ring"
+    title: "3. The Aharonov–Bohm Effect (Flux Without Local Force)"
+    analogy: >
+      Imagine a magnetic solenoid threaded through the center of our ring. Even if
+      particles on the ring never touch the magnet inside, completing a full loop
+      around it shifts their quantum phase!
+    concept: >
+      Here every link is tiny (A_i = 0.30 rad), and all sites point East (0.00).
+      Notice that True Physical Tension (Green) is non-zero even though every site
+      arrow looks identical—because the enclosed flux Φ ≠ 0 prevents relaxing to zero.
+    task: >
+      Press [f] to push all 1.80 rad of flux onto ─A5─, then notice how True Physical
+      Tension (Green) stays stuck above zero—no gauge choice can flatten a flux-threaded ring!
+    initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    initial_links: [0.3, 0.3, 0.3, 0.3, 0.3, 0.3]
+    goal:
+      type: flux_trapped_in_last_link
+      min_flux: 1.5
+
+  - id: "quantized_flux_vortex"
+    title: "4. Full 2π Twist = Invisible Flux (Dirac Quantization)"
+    analogy: >
+      Rotating a clock hand by a full 360° (2π radians ≈ 6.28 rad) brings it right back
+      where it started. In U(1) gauge theory, a loop enclosing an exact multiple of 2π
+      flux behaves just like empty space!
+    concept: >
+      Links A0..A4 start at +1.00 rad (total = +5.00 rad). Since 2π ≈ 6.283 rad,
+      nudging ─A5─ to +1.28 rad completes a full 2π loop twist, wrapping Net Flux Φ
+      back to ~0.000 rad!
+    task: >
+      Select ─A5─ and press ↑ until Net Magnetic Flux Φ wraps back near 0.000 rad,
+      then press [f] to verify all links can now be completely gauged away!
+    initial_sites: [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]
+    initial_links: [1.0, 1.0, 1.0, 1.0, 1.0, 0.0]
+    goal:
+      type: covariant_tension_below
+      max: 0.05

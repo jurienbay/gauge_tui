@@ -1,27 +1,33 @@
 use crate::{
     lattice::{Element, Lattice1D},
-    lesson::LessonStep,
+    lesson::{LessonPack, LessonStep},
     math::clock_glyph,
 };
 use ratatui::{
-    layout::{Constraint, Direction, Layout},
+    layout::{Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Gauge, Paragraph, Wrap},
+    widgets::{Block, Borders, Clear, Gauge, List, ListItem, Paragraph, Wrap},
     Frame,
 };
+use std::collections::HashSet;
 
 pub struct UiState<'a> {
-    pub pack_title: &'a str,
+    pub packs: &'a [LessonPack],
+    pub pack_idx: usize,
     pub step_index: usize,
-    pub total_steps: usize,
     pub step: &'a LessonStep,
     pub lattice: &'a Lattice1D,
     pub cursor: usize,
     pub feedback: &'a str,
+    pub menu_open: bool,
+    pub menu_cursor: usize,
+    pub completed_ids: &'a HashSet<String>,
 }
 
 pub fn render(f: &mut Frame, state: &UiState) {
+    let pack = &state.packs[state.pack_idx];
+
     let root = Layout::default()
         .direction(Direction::Vertical)
         .margin(1)
@@ -35,12 +41,19 @@ pub fn render(f: &mut Frame, state: &UiState) {
     // 1. Top Header
     let header = Paragraph::new(Line::from(vec![
         Span::styled(
-            format!(" {} ", state.pack_title),
-            Style::default().fg(Color::Black).bg(Color::Cyan).add_modifier(Modifier::BOLD),
+            format!(" {} ", pack.title),
+            Style::default()
+                .fg(Color::Black)
+                .bg(Color::Cyan)
+                .add_modifier(Modifier::BOLD),
         ),
-        Span::raw(format!("  Lesson {}/{}  ", state.step_index + 1, state.total_steps)),
+        Span::raw(format!(
+            "  Step {}/{}  ",
+            state.step_index + 1,
+            pack.steps.len()
+        )),
         Span::styled(
-            "[n] Next Lesson  [p] Prev  [r] Reset Step  [q] Quit",
+            "[m] Lessons Menu  [n] Next  [p] Prev  [r] Reset  [q] Quit",
             Style::default().fg(Color::DarkGray),
         ),
     ]))
@@ -60,34 +73,68 @@ pub fn render(f: &mut Frame, state: &UiState) {
     let footer = Paragraph::new(format!(" {}", state.feedback))
         .block(Block::default().title(" Live Observation ").borders(Borders::ALL));
     f.render_widget(footer, root[2]);
+
+    // 4. Optional Lesson Selector Overlay ([m])
+    if state.menu_open {
+        render_lesson_menu(f, state);
+    }
 }
 
-fn render_lesson_pane(f: &mut Frame, area: ratatui::layout::Rect, state: &UiState) {
+fn render_lesson_pane(f: &mut Frame, area: Rect, state: &UiState) {
     let done = state.step.is_complete(state.lattice);
     let badge = if done {
-        Span::styled(" ✓ GOAL MET (press [n]) ", Style::default().fg(Color::Black).bg(Color::Green).add_modifier(Modifier::BOLD))
+        Span::styled(
+            " ✓ GOAL MET (press [n]) ",
+            Style::default()
+                .fg(Color::Black)
+                .bg(Color::Green)
+                .add_modifier(Modifier::BOLD),
+        )
     } else {
-        Span::styled(" • IN PROGRESS ", Style::default().fg(Color::Black).bg(Color::Yellow))
+        Span::styled(
+            " • IN PROGRESS ",
+            Style::default().fg(Color::Black).bg(Color::Yellow),
+        )
     };
 
     let lines = vec![
         Line::from(vec![
-            Span::styled(&state.step.title, Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
+            Span::styled(
+                &state.step.title,
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
             Span::raw("  "),
             badge,
         ]),
         Line::from(""),
-        Line::from(Span::styled("Everyday Analogy:", Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled(
+            "Everyday Analogy:",
+            Style::default()
+                .fg(Color::Yellow)
+                .add_modifier(Modifier::BOLD),
+        )),
         Line::from(state.step.analogy.as_str()),
         Line::from(""),
-        Line::from(Span::styled("What You Are Seeing:", Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled(
+            "What You Are Seeing:",
+            Style::default()
+                .fg(Color::Magenta)
+                .add_modifier(Modifier::BOLD),
+        )),
         Line::from(state.step.concept.as_str()),
         Line::from(""),
-        Line::from(Span::styled("Your Task:", Style::default().fg(Color::Green).add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled(
+            "Your Task:",
+            Style::default()
+                .fg(Color::Green)
+                .add_modifier(Modifier::BOLD),
+        )),
         Line::from(state.step.task.as_str()),
         Line::from(""),
         Line::from(Span::styled(
-            "Controls: ←/→ Select Site or Link | ↑/↓ Twist | [g] Gauge Twist | [f] Gauge-Fix",
+            "Controls: ←/→ Select | ↑/↓ Twist | [g] Gauge Twist | [f] Gauge-Fix | [m] Menu",
             Style::default().fg(Color::DarkGray),
         )),
     ];
@@ -102,7 +149,7 @@ fn render_lesson_pane(f: &mut Frame, area: ratatui::layout::Rect, state: &UiStat
     f.render_widget(guide, area);
 }
 
-fn render_lab_pane(f: &mut Frame, area: ratatui::layout::Rect, state: &UiState) {
+fn render_lab_pane(f: &mut Frame, area: Rect, state: &UiState) {
     let rows = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
@@ -128,12 +175,18 @@ fn render_lab_pane(f: &mut Frame, area: ratatui::layout::Rect, state: &UiState) 
         let l_sel = selected == Element::Link(i);
 
         let s_style = if s_sel {
-            Style::default().fg(Color::Black).bg(Color::Yellow).add_modifier(Modifier::BOLD)
+            Style::default()
+                .fg(Color::Black)
+                .bg(Color::Yellow)
+                .add_modifier(Modifier::BOLD)
         } else {
             Style::default().fg(Color::Yellow)
         };
         let l_style = if l_sel {
-            Style::default().fg(Color::Black).bg(Color::Magenta).add_modifier(Modifier::BOLD)
+            Style::default()
+                .fg(Color::Black)
+                .bg(Color::Magenta)
+                .add_modifier(Modifier::BOLD)
         } else {
             Style::default().fg(Color::Magenta)
         };
@@ -147,8 +200,14 @@ fn render_lab_pane(f: &mut Frame, area: ratatui::layout::Rect, state: &UiState) 
             l_style,
         ));
 
-        numbers.push(Span::styled(format!(" {:>5.2} ", state.lattice.site_phases[i]), s_style));
-        numbers.push(Span::styled(format!(" {:>5.2} ", state.lattice.link_angles[i]), l_style));
+        numbers.push(Span::styled(
+            format!(" {:>5.2} ", state.lattice.site_phases[i]),
+            s_style,
+        ));
+        numbers.push(Span::styled(
+            format!(" {:>5.2} ", state.lattice.link_angles[i]),
+            l_style,
+        ));
     }
     diagram.push(Span::styled("↻ S0", Style::default().fg(Color::DarkGray)));
 
@@ -171,13 +230,21 @@ fn render_lab_pane(f: &mut Frame, area: ratatui::layout::Rect, state: &UiState) 
     let cov = state.lattice.covariant_tension();
 
     let naive_bar = Gauge::default()
-        .block(Block::default().title(" 1. Naive Disagreement (Ignores Bridges — Fake Energy!) ").borders(Borders::ALL))
+        .block(
+            Block::default()
+                .title(" 1. Naive Disagreement (Ignores Bridges — Fake Energy!) ")
+                .borders(Borders::ALL),
+        )
         .gauge_style(Style::default().fg(Color::Red))
         .ratio((naive / max_e).clamp(0.0, 1.0))
         .label(format!("{:.3}", naive));
 
     let cov_bar = Gauge::default()
-        .block(Block::default().title(" 2. True Physical Tension (Uses Bridges — Gauge Invariant!) ").borders(Borders::ALL))
+        .block(
+            Block::default()
+                .title(" 2. True Physical Tension (Uses Bridges — Gauge Invariant!) ")
+                .borders(Borders::ALL),
+        )
         .gauge_style(Style::default().fg(Color::Green))
         .ratio((cov / max_e).clamp(0.0, 1.0))
         .label(format!("{:.3}", cov));
@@ -191,7 +258,9 @@ fn render_lab_pane(f: &mut Frame, area: ratatui::layout::Rect, state: &UiState) 
             Span::raw(" Net Trapped Loop Twist (Magnetic Flux Φ): "),
             Span::styled(
                 format!("{:+.3} rad ({:.1}°)", flux, flux.to_degrees()),
-                Style::default().fg(Color::LightCyan).add_modifier(Modifier::BOLD),
+                Style::default()
+                    .fg(Color::LightCyan)
+                    .add_modifier(Modifier::BOLD),
             ),
         ]),
         Line::from(Span::styled(
@@ -199,6 +268,81 @@ fn render_lab_pane(f: &mut Frame, area: ratatui::layout::Rect, state: &UiState) 
             Style::default().fg(Color::DarkGray),
         )),
     ])
-    .block(Block::default().title(" 3. Closed-Loop Holonomy ").borders(Borders::ALL));
+    .block(
+        Block::default()
+            .title(" 3. Closed-Loop Holonomy ")
+            .borders(Borders::ALL),
+    );
     f.render_widget(flux_box, rows[3]);
+}
+
+fn render_lesson_menu(f: &mut Frame, state: &UiState) {
+    let popup = centered_rect(68, 72, f.area());
+    f.render_widget(Clear, popup);
+
+    let mut items = Vec::new();
+    let mut flat_idx = 0usize;
+
+    for (p_idx, pack) in state.packs.iter().enumerate() {
+        items.push(ListItem::new(Line::from(Span::styled(
+            format!("▸ Pack {}: {}", p_idx + 1, pack.title),
+            Style::default()
+                .fg(Color::Cyan)
+                .add_modifier(Modifier::BOLD),
+        ))));
+
+        for (s_idx, step) in pack.steps.iter().enumerate() {
+            let is_selected = flat_idx == state.menu_cursor;
+            let is_active = p_idx == state.pack_idx && s_idx == state.step_index;
+            let is_done = state.completed_ids.contains(&step.id);
+
+            let check = if is_done { "✓" } else { " " };
+            let marker = if is_active { " (current)" } else { "" };
+
+            let style = if is_selected {
+                Style::default()
+                    .fg(Color::Black)
+                    .bg(Color::Yellow)
+                    .add_modifier(Modifier::BOLD)
+            } else if is_done {
+                Style::default().fg(Color::Green)
+            } else {
+                Style::default().fg(Color::White)
+            };
+
+            items.push(ListItem::new(Line::from(Span::styled(
+                format!("   [{check}] {}{marker}", step.title),
+                style,
+            ))));
+            flat_idx += 1;
+        }
+    }
+
+    let menu = List::new(items).block(
+        Block::default()
+            .title(" Select Lesson (↑/↓ Move • Enter Jump • [m]/Esc Close) ")
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(Color::Cyan)),
+    );
+    f.render_widget(menu, popup);
+}
+
+fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
+    let vertical = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Percentage((100 - percent_y) / 2),
+            Constraint::Percentage(percent_y),
+            Constraint::Percentage((100 - percent_y) / 2),
+        ])
+        .split(r);
+
+    Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([
+            Constraint::Percentage((100 - percent_x) / 2),
+            Constraint::Percentage(percent_x),
+            Constraint::Percentage((100 - percent_x) / 2),
+        ])
+        .split(vertical[1])[1]
 }

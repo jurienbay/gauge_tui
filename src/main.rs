@@ -9,38 +9,106 @@ use crossterm::{
     terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
 use lattice::{Element, Lattice1D};
-use lesson::{load_lessons, LessonPack};
+use lesson::{load_all_packs, LessonPack};
 use ratatui::{backend::CrosstermBackend, Terminal};
+use std::collections::HashSet;
 use std::io;
 use ui::{render, UiState};
 
 struct App {
-    pack: LessonPack,
+    packs: Vec<LessonPack>,
+    pack_idx: usize,
     step_idx: usize,
     lattice: Lattice1D,
     cursor: usize,
     feedback: String,
+    menu_open: bool,
+    menu_cursor: usize,
+    completed_ids: HashSet<String>,
 }
 
 impl App {
-    fn new(pack: LessonPack) -> Self {
-        let first = &pack.steps[0];
+    fn new(packs: Vec<LessonPack>) -> Self {
+        let first = &packs[0].steps[0];
         let lattice = Lattice1D::new(first.initial_sites.clone(), first.initial_links.clone());
         Self {
-            pack,
+            packs,
+            pack_idx: 0,
             step_idx: 0,
             lattice,
             cursor: 0,
-            feedback: "Read the guide on the left, then use ←/→ and ↑/↓ to experiment.".into(),
+            feedback: "Read the guide on the left, or press [m] to browse all lessons.".into(),
+            menu_open: false,
+            menu_cursor: 0,
+            completed_ids: HashSet::new(),
         }
     }
 
-    fn load_step(&mut self, idx: usize) {
-        self.step_idx = idx;
-        let step = &self.pack.steps[idx];
+    fn current_step(&self) -> &lesson::LessonStep {
+        &self.packs[self.pack_idx].steps[self.step_idx]
+    }
+
+    fn record_completion(&mut self) {
+        let step = self.current_step();
+        if step.is_complete(&self.lattice) {
+            self.completed_ids.insert(step.id.clone());
+        }
+    }
+
+    fn load_location(&mut self, pack_idx: usize, step_idx: usize) {
+        self.pack_idx = pack_idx;
+        self.step_idx = step_idx;
+        let step = &self.packs[pack_idx].steps[step_idx];
         self.lattice = Lattice1D::new(step.initial_sites.clone(), step.initial_links.clone());
         self.cursor = 0;
-        self.feedback = format!("Loaded: {}", step.title);
+        self.feedback = format!("Loaded [{}]: {}", self.packs[pack_idx].title, step.title);
+        self.record_completion();
+    }
+
+    /// Build a flat lookup table of (pack_idx, step_idx) for the lesson menu.
+    fn all_locations(&self) -> Vec<(usize, usize)> {
+        let mut out = Vec::new();
+        for (p_idx, pack) in self.packs.iter().enumerate() {
+            for s_idx in 0..pack.steps.len() {
+                out.push((p_idx, s_idx));
+            }
+        }
+        out
+    }
+
+    fn open_menu(&mut self) {
+        self.menu_cursor = self
+            .all_locations()
+            .iter()
+            .position(|&(p, s)| p == self.pack_idx && s == self.step_idx)
+            .unwrap_or(0);
+        self.menu_open = true;
+    }
+
+    fn next_step(&mut self) {
+        let locs = self.all_locations();
+        if let Some(pos) = locs
+            .iter()
+            .position(|&(p, s)| p == self.pack_idx && s == self.step_idx)
+        {
+            if pos + 1 < locs.len() {
+                let (np, ns) = locs[pos + 1];
+                self.load_location(np, ns);
+            }
+        }
+    }
+
+    fn prev_step(&mut self) {
+        let locs = self.all_locations();
+        if let Some(pos) = locs
+            .iter()
+            .position(|&(p, s)| p == self.pack_idx && s == self.step_idx)
+        {
+            if pos > 0 {
+                let (pp, ps) = locs[pos - 1];
+                self.load_location(pp, ps);
+            }
+        }
     }
 
     fn selected(&self) -> Element {
@@ -53,8 +121,9 @@ impl App {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let pack = load_lessons("lessons/01_u1_ring.yml")?;
-    let mut app = App::new(pack);
+    let packs = load_all_packs("lessons")?;
+    let mut app = App::new(packs);
+    app.record_completion();
 
     enable_raw_mode()?;
     let mut stdout = io::stdout();
@@ -66,13 +135,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     loop {
         terminal.draw(|f| {
             let state = UiState {
-                pack_title: &app.pack.title,
+                packs: &app.packs,
+                pack_idx: app.pack_idx,
                 step_index: app.step_idx,
-                total_steps: app.pack.steps.len(),
-                step: &app.pack.steps[app.step_idx],
+                step: app.current_step(),
                 lattice: &app.lattice,
                 cursor: app.cursor,
                 feedback: &app.feedback,
+                menu_open: app.menu_open,
+                menu_cursor: app.menu_cursor,
+                completed_ids: &app.completed_ids,
             };
             render(f, &state);
         })?;
@@ -81,9 +153,35 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if key.kind != KeyEventKind::Press {
                 continue;
             }
+
+            // Modal input handling when Lesson Menu is open
+            if app.menu_open {
+                let locs = app.all_locations();
+                match key.code {
+                    KeyCode::Esc | KeyCode::Char('m') | KeyCode::Char('q') => {
+                        app.menu_open = false;
+                    }
+                    KeyCode::Down | KeyCode::Char('j') => {
+                        app.menu_cursor = (app.menu_cursor + 1) % locs.len();
+                    }
+                    KeyCode::Up | KeyCode::Char('k') => {
+                        app.menu_cursor = (app.menu_cursor + locs.len() - 1) % locs.len();
+                    }
+                    KeyCode::Enter => {
+                        let (p, s) = locs[app.menu_cursor];
+                        app.menu_open = false;
+                        app.load_location(p, s);
+                    }
+                    _ => {}
+                }
+                continue;
+            }
+
+            // Normal Lab Bench input handling
             let total_items = app.lattice.len() * 2;
             match key.code {
                 KeyCode::Char('q') | KeyCode::Esc => break,
+                KeyCode::Char('m') => app.open_menu(),
                 KeyCode::Right | KeyCode::Char('l') => app.cursor = (app.cursor + 1) % total_items,
                 KeyCode::Left | KeyCode::Char('h') => {
                     app.cursor = (app.cursor + total_items - 1) % total_items
@@ -91,36 +189,35 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 KeyCode::Up | KeyCode::Char('k') => {
                     let target = app.selected();
                     app.lattice.adjust(target, step_delta);
-                    app.feedback = "Adjusted selected value. Watch how the tension bars respond.".into();
+                    app.record_completion();
+                    app.feedback =
+                        "Adjusted selected value. Watch how the tension bars respond.".into();
                 }
                 KeyCode::Down | KeyCode::Char('j') => {
                     let target = app.selected();
                     app.lattice.adjust(target, -step_delta);
-                    app.feedback = "Adjusted selected value. Watch how the tension bars respond.".into();
+                    app.record_completion();
+                    app.feedback =
+                        "Adjusted selected value. Watch how the tension bars respond.".into();
                 }
                 KeyCode::Char('g') => {
                     let site = app.cursor / 2;
                     app.lattice.local_gauge_twist(site, 0.5);
+                    app.record_completion();
                     app.feedback = format!(
                         "Gauge-twisted Site {site}: Red Naive bar moved, Green True Tension & Flux stayed locked!"
                     );
                 }
                 KeyCode::Char('f') => {
                     app.lattice.axial_gauge_fix();
+                    app.record_completion();
                     app.feedback =
-                        "Gauge-fixed A0..A4 to 0! Notice how all net flux piled onto the last link A5.".into();
+                        "Gauge-fixed A0..A4 to 0! Notice how all net flux piled onto the last link A5."
+                            .into();
                 }
-                KeyCode::Char('n') => {
-                    if app.step_idx + 1 < app.pack.steps.len() {
-                        app.load_step(app.step_idx + 1);
-                    }
-                }
-                KeyCode::Char('p') => {
-                    if app.step_idx > 0 {
-                        app.load_step(app.step_idx - 1);
-                    }
-                }
-                KeyCode::Char('r') => app.load_step(app.step_idx),
+                KeyCode::Char('n') => app.next_step(),
+                KeyCode::Char('p') => app.prev_step(),
+                KeyCode::Char('r') => app.load_location(app.pack_idx, app.step_idx),
                 _ => {}
             }
         }

@@ -1,6 +1,7 @@
 use crate::lattice::Lattice1D;
 use serde::Deserialize;
 use std::fs;
+use std::path::Path;
 
 #[derive(Deserialize, Clone)]
 pub struct LessonPack {
