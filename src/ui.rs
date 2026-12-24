@@ -85,10 +85,8 @@ pub fn render(f: &mut Frame, state: &UiState) {
         LatticeMode::D4 => render_d4_lab_pane(f, main_cols[1], state),
     }
 
-    // 3. Feedback Footer
-    let footer = Paragraph::new(format!(" {}", state.feedback))
-        .block(Block::default().title(" Live Observation ").borders(Borders::ALL));
-    f.render_widget(footer, root[2]);
+    // 3. Two-Column Feedback Footer: Selected Inspector (left) + Live Observation (right)
+    render_footer(f, root[2], state);
 
     // 4. Optional Lesson Selector Overlay ([m])
     if state.menu_open {
@@ -961,4 +959,125 @@ fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
             Constraint::Percentage((100 - percent_x) / 2),
         ])
         .split(vertical[1])[1]
+}
+
+fn render_footer(f: &mut Frame, area: Rect, state: &UiState) {
+    let pack = &state.packs[state.pack_idx];
+    let footer_cols = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Percentage(40), Constraint::Percentage(60)])
+        .split(area);
+
+    let idx = state.cursor / 2;
+    let is_site = state.cursor % 2 == 0;
+
+    let inspector_line = match pack.mode {
+        LatticeMode::U1 => {
+            let n = state.lattice.len();
+            let next = (idx + 1) % n;
+            if is_site {
+                let rad = state.lattice.site_phases[idx];
+                let deg = rad.to_degrees();
+                Line::from(vec![
+                    Span::styled(
+                        format!(" Site S{idx} "),
+                        Style::default()
+                            .fg(Color::Black)
+                            .bg(Color::Yellow)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        format!(" {:+.2} rad ({:.0}°) ", rad, deg),
+                        Style::default()
+                            .fg(Color::LightYellow)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        "• Matter phase",
+                        Style::default().fg(Color::DarkGray),
+                    ),
+                ])
+            } else {
+                let rad = state.lattice.link_angles[idx];
+                let deg = rad.to_degrees();
+                Line::from(vec![
+                    Span::styled(
+                        format!(" Link A{idx} "),
+                        Style::default()
+                            .fg(Color::Black)
+                            .bg(Color::Magenta)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        format!(" {:+.2} rad ({:.0}°) ", rad, deg),
+                        Style::default()
+                            .fg(Color::LightMagenta)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        format!("• S{idx}→S{next} bridge"),
+                        Style::default().fg(Color::DarkGray),
+                    ),
+                ])
+            }
+        }
+        LatticeMode::D4 => {
+            let n = state.d4_ring.len();
+            let next = (idx + 1) % n;
+            if is_site {
+                let tile = state.d4_ring.sites[idx];
+                let c = tile.corners();
+                let face = if tile.flipped { "Flipped" } else { "Front" };
+                Line::from(vec![
+                    Span::styled(
+                        format!(" Site S{idx} "),
+                        Style::default()
+                            .fg(Color::Black)
+                            .bg(Color::Yellow)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        format!(" {} ({face}) ", tile.label().trim()),
+                        Style::default()
+                            .fg(Color::LightYellow)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        format!("• [{}{}/{}{}]", c[0], c[1], c[2], c[3]),
+                        Style::default().fg(Color::DarkGray),
+                    ),
+                ])
+            } else {
+                let rule = state.d4_ring.links[idx];
+                let face = if rule.flipped { "Rot+Flip" } else { "Pure Rot" };
+                Line::from(vec![
+                    Span::styled(
+                        format!(" Link A{idx} "),
+                        Style::default()
+                            .fg(Color::Black)
+                            .bg(Color::Magenta)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        format!(" {} ({face}) ", rule.label().trim()),
+                        Style::default()
+                            .fg(Color::LightMagenta)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        format!("• S{idx}→S{next} rule"),
+                        Style::default().fg(Color::DarkGray),
+                    ),
+                ])
+            }
+        }
+    };
+
+    let inspector = Paragraph::new(inspector_line)
+        .block(Block::default().title(" Selected Inspector ").borders(Borders::ALL));
+    let observation = Paragraph::new(format!(" {}", state.feedback))
+        .block(Block::default().title(" Live Observation ").borders(Borders::ALL));
+
+    f.render_widget(inspector, footer_cols[0]);
+    f.render_widget(observation, footer_cols[1]);
 }
