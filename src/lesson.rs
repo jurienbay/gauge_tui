@@ -32,6 +32,8 @@ pub enum GoalCondition {
     NaiveBreaksCovariant { min_diff: f64 },
     /// Complete when first N-1 links are near zero while net flux remains non-zero
     FluxTrappedInLastLink { min_flux: f64 },
+    /// flux close to \(\Phi = \pi\) and extinguished the detector at S3.
+    DestructiveInterference { max_detector: f64 },
     /// Always ready (observation step)
     Observe,
 }
@@ -51,6 +53,9 @@ impl LessonStep {
                     .iter()
                     .all(|&a| a.abs() < 0.05);
                 prefix_zero && lattice.net_flux().abs() >= min_flux
+            }
+            GoalCondition::DestructiveInterference { max_detector } => {
+                lattice.detector_visibility() <= max_detector
             }
         }
     }

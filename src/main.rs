@@ -13,6 +13,7 @@ use lesson::{load_all_packs, LessonPack};
 use ratatui::{backend::CrosstermBackend, Terminal};
 use std::collections::HashSet;
 use std::io;
+use std::time::Duration;
 use ui::{render, UiState};
 
 struct App {
@@ -149,6 +150,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             render(f, &state);
         })?;
 
+        app.lattice.tick_wave(0.05);
+
+        if !event::poll(Duration::from_millis(33))? {
+            continue;
+        }
+
         if let Event::Key(key) = event::read()? {
             if key.kind != KeyEventKind::Press {
                 continue;
@@ -182,6 +189,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             match key.code {
                 KeyCode::Char('q') | KeyCode::Esc => break,
                 KeyCode::Char('m') => app.open_menu(),
+                KeyCode::Char(' ') => {
+                    app.lattice.toggle_wave();
+                    app.feedback = if app.lattice.wave_playing {
+                        "Wavepacket animation RUNNING — watch pulses split at S0 and interfere at S3!".into()
+                    } else {
+                        "Wavepacket animation PAUSED (showing steady interference pattern).".into()
+                    };
+                }
+                KeyCode::Char('1') => {
+                    app.lattice.set_uniform_flux(0.0);
+                    app.record_completion();
+                    app.feedback = "Set Φ = 0.00 rad -> Clockwise & counter-clockwise waves add constructively (100% at S3)!".into();
+                }
+                KeyCode::Char('2') => {
+                    app.lattice.set_uniform_flux(std::f64::consts::PI);
+                    app.record_completion();
+                    app.feedback = "Set Φ = π (3.14 rad) -> Half-cycle phase shift causes COMPLETE destructive interference at S3 (0%)!".into();
+                }
                 KeyCode::Right | KeyCode::Char('l') => app.cursor = (app.cursor + 1) % total_items,
                 KeyCode::Left | KeyCode::Char('h') => {
                     app.cursor = (app.cursor + total_items - 1) % total_items
@@ -190,30 +215,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let target = app.selected();
                     app.lattice.adjust(target, step_delta);
                     app.record_completion();
-                    app.feedback =
-                        "Adjusted selected value. Watch how the tension bars respond.".into();
+                    app.feedback = "Adjusted selected value. Watch how tension and interference respond.".into();
                 }
                 KeyCode::Down | KeyCode::Char('j') => {
                     let target = app.selected();
                     app.lattice.adjust(target, -step_delta);
                     app.record_completion();
-                    app.feedback =
-                        "Adjusted selected value. Watch how the tension bars respond.".into();
+                    app.feedback = "Adjusted selected value. Watch how tension and interference respond.".into();
                 }
                 KeyCode::Char('g') => {
                     let site = app.cursor / 2;
                     app.lattice.local_gauge_twist(site, 0.5);
                     app.record_completion();
                     app.feedback = format!(
-                        "Gauge-twisted Site {site}: Red Naive bar moved, Green True Tension & Flux stayed locked!"
+                        "Gauge-twisted Site {site}: Detector intensity |ψ|² stayed 100% UNCHANGED!"
                     );
                 }
                 KeyCode::Char('f') => {
                     app.lattice.axial_gauge_fix();
                     app.record_completion();
                     app.feedback =
-                        "Gauge-fixed A0..A4 to 0! Notice how all net flux piled onto the last link A5."
-                            .into();
+                        "Gauge-fixed A0..A4 to 0! Notice detector intensity |ψ|² is completely unaffected.".into();
                 }
                 KeyCode::Char('n') => app.next_step(),
                 KeyCode::Char('p') => app.prev_step(),

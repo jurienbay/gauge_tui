@@ -75,3 +75,21 @@ steps:
     goal:
       type: covariant_tension_below
       max: 0.05
+
+  - id: "ab_interferometer"
+    title: "5. Tuning Constructive vs. Destructive Interference"
+    analogy: >
+      Send two ripples around opposite sides of a circular moat. Normally they meet
+      at the far side and double in height. Threading magnetic flux through the island
+      in the middle delays one ripple's phase until they cancel out completely!
+    concept: >
+      A quantum wave enters at S0, splits clockwise and counter-clockwise, and interferes
+      at detector S3 with intensity cos²(Φ/2). At Φ = 0 you get 100%; at Φ = π you get 0%.
+    task: >
+      Press [Space] to animate the wavepacket, then slowly increase link angles (or press [2])
+      until Net Flux Φ reaches π (~3.14 rad) and S3 detector intensity drops below 5%!
+    initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    initial_links: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    goal:
+      type: destructive_interference
+      max_detector: 0.05

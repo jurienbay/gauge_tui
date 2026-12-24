@@ -153,10 +153,11 @@ fn render_lab_pane(f: &mut Frame, area: Rect, state: &UiState) {
     let rows = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(8), // Ring diagram
-            Constraint::Length(4), // Naive bar
-            Constraint::Length(4), // Covariant bar
-            Constraint::Min(4),    // Flux readout
+            Constraint::Length(7), // Ring diagram
+            Constraint::Length(3), // Naive bar
+            Constraint::Length(3), // Covariant bar
+            Constraint::Length(4), // Flux readout
+            Constraint::Min(6),    // Wavepacket interferometer
         ])
         .split(area);
 
@@ -274,6 +275,73 @@ fn render_lab_pane(f: &mut Frame, area: Rect, state: &UiState) {
             .borders(Borders::ALL),
     );
     f.render_widget(flux_box, rows[3]);
+
+        let probs = state.lattice.wave_probabilities();
+    let det = state.lattice.detector_visibility();
+    let mode_label = if state.lattice.wave_playing {
+        Span::styled(" ▶ ANIMATING ", Style::default().fg(Color::Black).bg(Color::Green).add_modifier(Modifier::BOLD))
+    } else {
+        Span::styled(" ❚❚ STEADY (press [Space] to pulse) ", Style::default().fg(Color::Black).bg(Color::Yellow))
+    };
+
+    let regime = if det > 0.75 {
+        Span::styled("CONSTRUCTIVE (Waves in phase)", Style::default().fg(Color::Green).add_modifier(Modifier::BOLD))
+    } else if det < 0.15 {
+        Span::styled("DESTRUCTIVE (Waves cancel at S3!)", Style::default().fg(Color::Red).add_modifier(Modifier::BOLD))
+    } else {
+        Span::styled("PARTIAL INTERFERENCE", Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD))
+    };
+
+    let mut wave_spans = vec![Span::raw(" Site Intensity |ψ|²:  ")];
+    for (i, &p) in probs.iter().enumerate() {
+        let tag = if i == 0 {
+            "S0(in)"
+        } else if i == n / 2 {
+            "S3(det)"
+        } else {
+            ""
+        };
+        let bar = prob_bar_glyph(p);
+        let color = if i == n / 2 { Color::LightCyan } else { Color::White };
+        wave_spans.push(Span::styled(
+            format!("S{i}{tag}:[{bar}{bar}] {:>3.0}%   ", p * 100.0),
+            Style::default().fg(color),
+        ));
+    }
+
+    let wave_box = Paragraph::new(vec![
+        Line::from(vec![
+            Span::raw(" "),
+            mode_label,
+            Span::raw("   Detector S3 = cos²(Φ/2): "),
+            Span::styled(format!("{:>3.0}%  ", det * 100.0), Style::default().fg(Color::LightCyan).add_modifier(Modifier::BOLD)),
+            regime,
+        ]),
+        Line::from(""),
+        Line::from(wave_spans),
+        Line::from(Span::styled(
+            " Tip: Press [1] for Φ=0 (Constructive) or [2] for Φ=π (Destructive), then press [g] to prove |ψ|² is gauge-invariant!",
+            Style::default().fg(Color::DarkGray),
+        )),
+    ])
+    .wrap(Wrap { trim: false })
+    .block(Block::default().title(" 4. Aharonov–Bohm Wavepacket Interferometer ([Space] Animate) ").borders(Borders::ALL));
+    f.render_widget(wave_box, rows[4]);
+}
+
+fn prob_bar_glyph(p: f64) -> &'static str {
+    let idx = ((p.clamp(0.0, 1.0) * 8.0).round() as usize).min(8);
+    match idx {
+        0 => " ",
+        1 => "▁",
+        2 => "▂",
+        3 => "▃",
+        4 => "▄",
+        5 => "▅",
+        6 => "▆",
+        7 => "▇",
+        _ => "█",
+    }
 }
 
 fn render_lesson_menu(f: &mut Frame, state: &UiState) {
