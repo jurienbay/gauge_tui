@@ -106,7 +106,12 @@ impl App {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let packs = load_all_packs("lessons")?;
+    let lessons_dir = if std::path::Path::new("lessons").is_dir() {
+        "lessons"
+    } else {
+        "/usr/share/gauge_tui/lessons"
+    };
+    let packs = load_all_packs(lessons_dir)?;
     let mut app = App::new(packs);
 
     enable_raw_mode()?;

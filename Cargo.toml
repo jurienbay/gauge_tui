@@ -2,9 +2,19 @@
 name = "gauge_tui"
 version = "0.1.0"
 edition = "2024"
+description = "Interactive terminal lab for learning gauge theory from scratch"
+license = "AGPL"
 
 [dependencies]
 crossterm = "0.29"
 ratatui = "0.30"
 serde = { version = "1.0", features = ["derive"] }
 serde_yaml = "0.9"
+
+[package.metadata.generate-rpm]
+assets = [
+    { source = "target/release/gauge_tui", dest = "/usr/bin/gauge_tui", mode = "755" },
+    { source = "lessons/*", dest = "/usr/share/gauge_tui/lessons/", mode = "644" },
+    { source = "man/gauge_tui.1", dest = "/usr/share/man/man1/gauge_tui.1", mode = "644", doc = true },
+    { source = "README.md", dest = "/usr/share/doc/gauge_tui/README.md", mode = "644", doc = true },
+]
