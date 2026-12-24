@@ -29,6 +29,7 @@ struct App {
     menu_open: bool,
     menu_cursor: usize,
     completed_ids: HashSet<String>,
+    transport: Option<ui::TransportAnim>,
 }
 
 impl App {
@@ -47,6 +48,7 @@ impl App {
             menu_open: false,
             menu_cursor: 0,
             completed_ids: HashSet::new(),
+            transport: None,
         }
     }
 
@@ -84,6 +86,7 @@ impl App {
         self.d4_ring = Self::build_d4(step);
         self.cursor = 0;
         self.feedback = format!("Loaded [{}]: {}", self.packs[pack_idx].title, step.title);
+        self.transport = None;
         self.record_completion();
     }
 
@@ -168,12 +171,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 menu_open: app.menu_open,
                 menu_cursor: app.menu_cursor,
                 completed_ids: &app.completed_ids,
+                transport: app.transport,
             };
             render(f, &state);
         })?;
 
         if app.current_mode() == LatticeMode::U1 {
             app.lattice.tick_wave(0.05);
+        }
+
+        if let Some(ref mut anim) = app.transport {
+            anim.progress += 0.025; // ~1.3 second smooth glide across the link
+            if anim.progress >= 1.0 {
+                app.transport = None;
+            }
         }
 
         if !event::poll(Duration::from_millis(33))? {
@@ -297,6 +308,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         }
                     }
                     app.record_completion();
+                }
+                KeyCode::Char('t') => {
+                    let from_site = app.cursor / 2;
+                    let n = match app.current_mode() {
+                        LatticeMode::U1 => app.lattice.len(),
+                        LatticeMode::D4 => app.d4_ring.len(),
+                    };
+                    let to_site = (from_site + 1) % n;
+                    app.transport = Some(ui::TransportAnim {
+                        from_site,
+                        progress: 0.0,
+                    });
+                    app.feedback = format!(
+                        "Parallel-transporting S{from_site} across link A{from_site} to compare with S{to_site}!"
+                    );
                 }
                 KeyCode::Char(' ') if app.current_mode() == LatticeMode::U1 => {
                     app.lattice.toggle_wave();

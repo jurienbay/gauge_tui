@@ -2,6 +2,7 @@ use crate::{
     dihedral::DihedralRing,
     lattice::{Element, Lattice1D},
     lesson::{LatticeMode, LessonPack, LessonStep},
+    math::Complex,
 };
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
@@ -16,6 +17,12 @@ use ratatui::{
 };
 use std::{collections::HashSet, f64::consts::PI};
 
+#[derive(Clone, Copy)]
+pub struct TransportAnim {
+    pub from_site: usize,
+    pub progress: f64, // 0.0 -> 1.0
+}
+
 pub struct UiState<'a> {
     pub packs: &'a [LessonPack],
     pub pack_idx: usize,
@@ -28,6 +35,7 @@ pub struct UiState<'a> {
     pub menu_open: bool,
     pub menu_cursor: usize,
     pub completed_ids: &'a HashSet<String>,
+    pub transport: Option<TransportAnim>,
 }
 
 pub fn render(f: &mut Frame, state: &UiState) {
@@ -112,10 +120,10 @@ fn render_lesson_pane(f: &mut Frame, area: Rect, state: &UiState) {
 
     let controls_hint = match pack.mode {
         LatticeMode::U1 => {
-            "←/→ Select | ↑/↓ Twist | [g] Gauge Twist | [f] Fix | [Space] Pulse | [1]/[2] Φ=0/π"
+            "←/→ Select | ↑/↓ Twist | [t] Transport | [g] Gauge Twist | [f] Fix | [Space] Pulse"
         }
         LatticeMode::D4 => {
-            "←/→ Select | ↑/↓ Rotate 90° | [x] Flip | [g] Gauge Transform | [f] Fix"
+            "←/→ Select | ↑/↓ Rotate 90° | [x] Flip | [t] Transport | [g] Gauge Transform | [f] Fix"
         }
     };
 
@@ -371,6 +379,72 @@ fn render_u1_lab_pane(f: &mut Frame, area: Rect, state: &UiState) {
                         radius: 4.5,
                         color: Color::LightCyan,
                     });
+                }
+            }
+
+            // 3b. Parallel Transport Ghost Hand ([t] key)
+            if let Some(anim) = state.transport {
+                let i = anim.from_site % n;
+                let next = (i + 1) % n;
+                let (x0, y0) = ring_site_pos(i, n, ring_r);
+                let (x1, y1) = ring_site_pos(next, n, ring_r);
+
+                // Smooth ease-in-out position along the bridge
+                let t = anim.progress.clamp(0.0, 1.0);
+                let ease = t * t * (3.0 - 2.0 * t);
+                let gx = x0 + (x1 - x0) * ease;
+                let gy = y0 + (y1 - y0) * ease;
+
+                // Apply link twist A_i smoothly as the ghost crosses the midpoint (t in 0.35..0.70)
+                let twist_blend = ((t - 0.35) / 0.35).clamp(0.0, 1.0);
+                let start_phase = state.lattice.site_phases[i];
+                let link_twist = state.lattice.link_angles[i];
+                // U_{i->i+1} transports psi_i forward by +A_i to compare with psi_{i+1}
+                let ghost_angle = start_phase + twist_blend * link_twist;
+
+                // Ghost circle + transported vector hand
+                ctx.draw(&Circle {
+                    x: gx,
+                    y: gy,
+                    radius: site_r - 3.0,
+                    color: Color::LightCyan,
+                });
+                let hand_len = site_r - 3.5;
+                ctx.draw(&CanvasLine {
+                    x1: gx,
+                    y1: gy,
+                    x2: gx + hand_len * ghost_angle.cos(),
+                    y2: gy + hand_len * ghost_angle.sin(),
+                    color: Color::LightCyan,
+                });
+
+                // Upon arrival (t >= 0.75), show Green MATCH or Red MISMATCH ring at target site
+                if t >= 0.75 {
+                    let transported = Complex::from_polar(1.0, start_phase + link_twist);
+                    let target = Complex::from_polar(1.0, state.lattice.site_phases[next]);
+                    let err = transported.sub(target).norm_sq();
+                    let (verdict_text, verdict_color) = if err < 0.02 {
+                        ("MATCH!", Color::LightGreen)
+                    } else {
+                        ("MISMATCH!", Color::LightRed)
+                    };
+
+                    ctx.draw(&Circle {
+                        x: x1,
+                        y: y1,
+                        radius: site_r + 5.0,
+                        color: verdict_color,
+                    });
+                    ctx.print(
+                        x1 - 12.0,
+                        y1 + site_r + 12.0,
+                        Span::styled(
+                            verdict_text,
+                            Style::default()
+                                .fg(verdict_color)
+                                .add_modifier(Modifier::BOLD),
+                        ),
+                    );
                 }
             }
 
@@ -698,6 +772,61 @@ fn render_d4_lab_pane(f: &mut Frame, area: Rect, state: &UiState) {
                         }),
                     ),
                 );
+            }
+
+            // 3. Parallel Transport Ghost Square ([t] key)
+            if let Some(anim) = state.transport {
+                let i = anim.from_site % n;
+                let next = (i + 1) % n;
+                let (x0, y0) = ring_site_pos(i, n, ring_r);
+                let (x1, y1) = ring_site_pos(next, n, ring_r);
+
+                let t = anim.progress.clamp(0.0, 1.0);
+                let ease = t * t * (3.0 - 2.0 * t);
+                let gx = x0 + (x1 - x0) * ease;
+                let gy = y0 + (y1 - y0) * ease;
+
+                let shown_tile = if t < 0.5 {
+                    ring.sites[i]
+                } else {
+                    ring.links[i].mul(ring.sites[i])
+                };
+                let gc = shown_tile.corners();
+                let r_box = half_box - 2.5;
+
+                let gl = gx - r_box;
+                let gr = gx + r_box;
+                let gt = gy + r_box;
+                let gb = gy - r_box;
+
+                ctx.draw(&CanvasLine { x1: gl, y1: gt, x2: gr, y2: gt, color: Color::LightCyan });
+                ctx.draw(&CanvasLine { x1: gr, y1: gt, x2: gr, y2: gb, color: Color::LightCyan });
+                ctx.draw(&CanvasLine { x1: gr, y1: gb, x2: gl, y2: gb, color: Color::LightCyan });
+                ctx.draw(&CanvasLine { x1: gl, y1: gb, x2: gl, y2: gt, color: Color::LightCyan });
+
+                let g_style = Style::default()
+                    .fg(Color::LightCyan)
+                    .add_modifier(Modifier::BOLD);
+                ctx.print(gl + 2.0, gt - 5.0, Span::styled(format!("{}", gc[0]), g_style));
+                ctx.print(gr - 5.0, gt - 5.0, Span::styled(format!("{}", gc[1]), g_style));
+                ctx.print(gl + 2.0, gb + 1.0, Span::styled(format!("{}", gc[2]), g_style));
+                ctx.print(gr - 5.0, gb + 1.0, Span::styled(format!("{}", gc[3]), g_style));
+
+                if t >= 0.75 {
+                    let mismatches = ring.links[i]
+                        .mul(ring.sites[i])
+                        .corner_mismatch(ring.sites[next]);
+                    let (msg, col) = if mismatches == 0 {
+                        ("0 CLASHES!", Color::LightGreen)
+                    } else {
+                        ("CLASH!", Color::LightRed)
+                    };
+                    ctx.print(
+                        x1 - 14.0,
+                        y1 + half_box + 12.0,
+                        Span::styled(msg, Style::default().fg(col).add_modifier(Modifier::BOLD)),
+                    );
+                }
             }
         });
 
