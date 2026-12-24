@@ -1,0 +1,108 @@
+mode: d3
+title: "Group Theory From Zero: Triangle Symmetries (D3)"
+steps:
+  - id: "d3_01_generators"
+    title: "1. Generators: Two Buttons Build Every Symmetry"
+    analogy: >
+      Think of a controller with just two buttons: 'Turn +120°' (r) and 'Flip Over' (s).
+      Even though an equilateral triangle has 6 different orientations, you don't need
+      6 buttons—combining those two basic moves reaches EVERY single one!
+    concept: >
+      In group theory, basic building-block moves are called GENERATORS. Here r = +120°
+      rotation (↑) and s = vertical flip ([x]). Later in physics, generators of continuous
+      groups become the force-carrying particles (photons, W/Z, gluons)!
+    task: >
+      Press ↑ (r) once and [x] (s) once to turn the triangle into F120 (vertices 3, 2, 1)!
+    initial_sites: [0]
+    initial_links: []
+    goal:
+      type: d3_site_equals
+      site: 0
+      code: 4
+
+  - id: "d3_02_closure"
+    title: "2. Closure: Combining Generators Never Leaves the Group"
+    analogy: >
+      Pick up a triangular tile, press any combo of r (↑/↓) and s ([x]), and set it
+      back down inside the exact same triangular outline. No combo of r and s ever turns
+      it into a square or pentagon!
+    concept: >
+      When combining any two moves always lands back inside the same set, the set has
+      CLOSURE. Watch the Generator Trail at the bottom: every sequence simplifies to one
+      of the 6 elements of D3.
+    task: >
+      Press ↑, ↓, and [x] in any wild sequence you like, then press [n] when ready!
+    initial_sites: [0]
+    initial_links: []
+    goal:
+      type: observe
+
+  - id: "d3_03_identity"
+    title: "3. Identity (e / R0): Three Spins = Do Nothing"
+    analogy: >
+      In arithmetic, adding 0 leaves any number unchanged. On a triangle, turning 120°
+      three times (r³ = 360°) or flipping twice (s² = flip twice) brings you right back
+      to the start—called the IDENTITY (R0: Top=1, BL=2, BR=3).
+    concept: >
+      The triangle starts at r² = R240 (Top=2, BL=3, BR=1). Applying r one more time
+      completes r³ = R0!
+    task: >
+      Press ↑ once to complete r³ = R0 (Top=1, BL=2, BR=3).
+    initial_sites: [2]
+    initial_links: []
+    goal:
+      type: d3_site_equals
+      site: 0
+      code: 0
+
+  - id: "d3_04_inverses"
+    title: "4. Inverses: Every Move Has an 'Undo'"
+    analogy: >
+      Turn a dial +120° (r), and turning -120° (r⁻¹ = R240) undoes it. Flip a pancake
+      over (s), and flipping again (s⁻¹ = s) undoes it! Every element has an INVERSE
+      that returns you to R0.
+    concept: >
+      The triangle starts at F120 = r·s (Top=3, BL=2, BR=1). To undo it back to R0, peel
+      off r first with ↓ (r⁻¹), and then peel off s with [x]!
+    task: >
+      Undo F120 back to R0 (Top=1, BL=2, BR=3) by pressing ↓ and then [x]!
+    initial_sites: [4]
+    initial_links: []
+    goal:
+      type: d3_site_equals
+      site: 0
+      code: 0
+
+  - id: "d3_05_non_abelian_order"
+    title: "5. Order Matters: r·s ≠ s·r (Smallest Non-Abelian Group)"
+    analogy: >
+      Put on your socks, then your shoes—normal. Put on your shoes, then your socks—very
+      different! D3 is the smallest group in mathematics where order matters (NON-ABELIAN).
+    concept: >
+      Compare S0 (left) and S1 (right) using ←/→! On S0, press [x] (s) FIRST and ↑ (r)
+      SECOND -> you get F120 (r·s). On S1, press ↑ (r) FIRST and [x] (s) SECOND -> you
+      get F240 (s·r = r²·s)! Same two buttons, two different outcomes!
+    task: >
+      Make S0 = F120 ([x] then ↑) and S1 = F240 (↑ then [x]) so the two triangles end up
+      in different flipped states!
+    initial_sites: [0, 0]
+    initial_links: []
+    goal:
+      type: d3_pair_distinct
+
+  - id: "d3_06_triangle_gauge_ring"
+    title: "6. Connecting Triangles With Group Bridges"
+    analogy: >
+      Now arrange 6 triangles in a ring and place a generator instruction on every road
+      (─A0..A5─) telling you how to rotate/flip Site i so its vertices match Site i+1!
+    concept: >
+      Press [t] on [S0] to watch a ghost copy of S0 glide across A0 and transform midway
+      to match S1 with 0 CLASHES. Then press [g] to see local gauge invariance on triangles!
+    task: >
+      Press [t] on [S0] to watch parallel transport, then press [g] on [S2] twice to see
+      Red Naive clashes jump while Green Covariant clashes stay at 0!
+    initial_sites: [0, 1, 0, 2, 0, 0]
+    initial_links: [1, 2, 2, 1, 0, 0]
+    goal:
+      type: d3_covariant_zero_with_naive_above
+      min_naive: 4

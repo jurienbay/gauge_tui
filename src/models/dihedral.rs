@@ -259,6 +259,7 @@ impl GaugeModel for DihedralModel {
             canvas_title: "Discrete D4 Square Ring — Watch Square Corners Rotate & Flip".into(),
             controls_hint: "←/→ Select | ↑/↓ Rotate 90° | [x] Flip | [t] Transport | [g] Gauge | [f] Fix",
             naive_title: "Naive Corner Clashes",
+            show_tension_bars: true,
             naive_ratio: naive as f64 / max_m,
             naive_label: format!("{naive} / {}", 4 * n),
             covariant_title: "True Covariant Clashes (Invariant!)",

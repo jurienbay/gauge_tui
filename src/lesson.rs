@@ -41,6 +41,13 @@ pub enum GoalCondition {
     /// Complete when enclosed flux approaches Φ = π and suppresses detector S3 intensity <= `max_detector`.
     DestructiveInterference { max_detector: f64 },
 
+    // --- D3 Triangle Group goals ---
+    D3SiteEquals { site: usize, code: u8 },
+    D3PairDistinct,
+    D3NaiveMismatchAbove { min: usize },
+    D3CovariantZeroWithNaiveAbove { min_naive: usize },
+    D3HolonomyNonTrivial,
+
     // --- D4 Dihedral Square Symmetry Goals ---
     /// Complete when naive corner clashes across neighboring squares reach at least `min`.
     D4NaiveMismatchAbove { min: usize },
@@ -68,6 +75,7 @@ pub enum GoalCondition {
 pub enum LatticeMode {
     #[default]
     U1,
+    D3,
     D4,
     Su2,
 }
@@ -81,6 +89,11 @@ impl LessonPack {
                 step.initial_sites.clone(),
                 step.initial_links.clone(),
             )),
+            LatticeMode::D3 => {
+                let s: Vec<u8> = step.initial_sites.iter().map(|&v| v as u8).collect();
+                let l: Vec<u8> = step.initial_links.iter().map(|&v| v as u8).collect();
+                Box::new(crate::models::d3::D3Model::from_codes(&s, &l))
+            }
             LatticeMode::D4 => {
                 let s: Vec<u8> = step.initial_sites.iter().map(|&v| v as u8).collect();
                 let l: Vec<u8> = step.initial_links.iter().map(|&v| v as u8).collect();

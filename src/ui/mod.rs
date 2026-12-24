@@ -157,13 +157,15 @@ fn render_lab_pane(
     state: &UiState,
     tel: &crate::models::ModelTelemetry,
 ) {
+    let constraints = if tel.show_tension_bars {
+        vec![Constraint::Min(14), Constraint::Length(3), Constraint::Length(3)]
+    } else {
+        vec![Constraint::Min(17), Constraint::Length(3)]
+    };
+
     let sections = Layout::default()
         .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Min(14),
-            Constraint::Length(3),
-            Constraint::Length(3),
-        ])
+        .constraints(constraints)
         .split(area);
 
     let canvas = Canvas::default()
@@ -180,14 +182,19 @@ fn render_lab_pane(
         });
 
     f.render_widget(canvas, sections[0]);
-    ring_canvas::render_tension_bars(f, sections[1], tel);
 
     let hol_box = Paragraph::new(Line::from(Span::styled(
         format!(" {}", tel.holonomy_summary),
         Style::default().fg(Color::LightCyan),
     )))
     .block(Block::default().borders(Borders::ALL));
-    f.render_widget(hol_box, sections[2]);
+
+    if tel.show_tension_bars {
+        ring_canvas::render_tension_bars(f, sections[1], tel);
+        f.render_widget(hol_box, sections[2]);
+    } else {
+        f.render_widget(hol_box, sections[1]);
+    }
 }
 
 fn render_footer(f: &mut Frame, area: Rect, state: &UiState) {

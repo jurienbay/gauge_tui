@@ -260,6 +260,7 @@ impl GaugeModel for U1Model {
             canvas_title: format!("U(1) Ring Visualizer — {anim_tag}"),
             controls_hint: "←/→ Select | ↑/↓ Twist | [t] Transport | [g] Gauge | [f] Fix | [Space] Pulse",
             naive_title: "Naive Tension (Fooled!)",
+            show_tension_bars: true,
             naive_ratio: naive / max_e,
             naive_label: format!("{naive:.3}"),
             covariant_title: "True Covariant Tension (Invariant!)",

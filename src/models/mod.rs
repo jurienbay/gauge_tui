@@ -1,3 +1,4 @@
+pub mod d3;
 pub mod dihedral;
 pub mod su2;
 pub mod u1;
@@ -30,6 +31,7 @@ pub struct ModelTelemetry {
     pub canvas_title: String,
     pub controls_hint: &'static str,
     pub naive_title: &'static str,
+    pub show_tension_bars: bool,
     /// Normalized `[0.0, 1.0]` ratio for the red Naive (non-gauge-invariant) meter.
     pub naive_ratio: f64,
     pub naive_label: String,

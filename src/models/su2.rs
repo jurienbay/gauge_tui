@@ -345,6 +345,7 @@ impl GaugeModel for Su2Model {
             ),
             controls_hint: "←/→ Select | ↑/↓ Rotate | [x] Switch Pauli Axis | [t] Transport | [g] Gauge | [f] Fix",
             naive_title: "Naive Spinor Tension (Fooled!)",
+            show_tension_bars: true,
             naive_ratio: naive / max_e,
             naive_label: format!("{naive:.3}"),
             covariant_title: "True Covariant Tension (SU(2) Invariant!)",
