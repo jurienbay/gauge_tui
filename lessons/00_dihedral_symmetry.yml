@@ -1,0 +1,71 @@
+mode: d4
+title: "Discrete Symmetry: Dihedral D4 Squares"
+steps:
+  - id: "d4_square_tiles"
+    title: "1. Meet the Square Tiles (8 Symmetries)"
+    analogy: >
+      Imagine 6 people holding cardboard squares with corners numbered 1, 2, 3, 4.
+      You can rotate a square by 90°, 180°, 270°, or flip it over ([x])—8 ways total.
+      Those 8 moves form the Dihedral Group D4!
+    concept: >
+      Yellow boxes [S0..S5] show each person's square (label + corner layout).
+      Magenta links ─A0..A5─ hold the rule needed to match one square to the next.
+    task: >
+      Move with ←/→, rotate any square with ↑/↓, and flip it over with [x].
+      Notice how rotating then flipping gives a DIFFERENT corner order than flipping then rotating!
+    initial_sites: [0, 0, 0, 0, 0, 0]
+    initial_links: [0, 0, 0, 0, 0, 0]
+    goal:
+      type: observe
+
+  - id: "d4_naive_mismatch"
+    title: "2. Neighbor Mismatch Without Translators"
+    analogy: >
+      When every person holds their square upright (R0: 1-2 on top, 4-3 on bottom),
+      0 corners disagree around the circle. Tilt just one square and neighbors clash.
+    concept: >
+      Instead of calculus, we just count how many corners (0 to 24) disagree between
+      adjacent squares. Both Red and Green bars count mismatched corners.
+    task: >
+      Select [S2] and rotate or flip it until at least 4 corners disagree with its
+      neighbors (Naive Mismatches >= 4).
+    initial_sites: [0, 0, 0, 0, 0, 0]
+    initial_links: [0, 0, 0, 0, 0, 0]
+    goal:
+      type: d4_naive_mismatch_above
+      min: 4
+
+  - id: "d4_local_relabeling"
+    title: "3. Local Gauge Symmetry = Private Relabeling"
+    analogy: >
+      Suppose person S2 decides to hold their square sideways and flipped (F90), and
+      writes instructions on the two roads entering/leaving S2 so neighbors still know
+      how to align corners. Nothing physical changed—only S2's local convention!
+    concept: >
+      Pressing [g] applies a local D4 transformation to S2 AND updates links A1 and A2
+      using the inverse group element. Red clashes spike, while Green stays at 0!
+    task: >
+      Select [S2] and press [g] twice. Watch Red Naive Mismatches jump above 6 while
+      Green True Mismatches stay locked at 0!
+    initial_sites: [0, 0, 0, 0, 0, 0]
+    initial_links: [0, 0, 0, 0, 0, 0]
+    goal:
+      type: d4_covariant_zero_with_naive_above
+      min_naive: 6
+
+  - id: "d4_trapped_holonomy"
+    title: "4. Non-Abelian Loop Holonomy"
+    analogy: >
+      Walk around the ring following each road's rotate/flip instruction. Even if you
+      straighten out roads A0 through A4, any net twist around the closed loop gets
+      trapped in the final road A5!
+    concept: >
+      Here links A0..A5 carry a net 180° loop holonomy. Because D4 is non-Abelian,
+      order matters when sliding gauge transformations around the ring with [f].
+    task: >
+      Press [f] to gauge-fix A0..A4 to R0 (identity), and watch the net loop twist
+      get cornered into the final link ─A5─!
+    initial_sites: [0, 0, 0, 0, 0, 0]
+    initial_links: [1, 4, 1, 4, 0, 0]
+    goal:
+      type: d4_holonomy_non_trivial
