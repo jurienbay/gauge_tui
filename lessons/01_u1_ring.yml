@@ -1,102 +1,197 @@
-title: "U(1) Gauge Theory From Scratch"
+mode: u1
+title: "2. Abelian Gauge Theory: The U(1) Phase Ring"
 steps:
-  - id: "meet_the_ring"
-    title: "1. Meet the Ring (Controls & Layout)"
-    analogy: >
-      Think of 6 clock towers arranged in a circle, connected by 6 roads. Right now
-      every clock points East (0.00 rad) and every road has zero twist (0.00 rad).
-    concept: >
-      Yellow boxes [S0..S5] are sites (locations). Magenta segments ─A0..A5─ are
-      the links (roads) connecting each site to its neighbor, wrapping around at S0.
+  - id: "u1_00_lie_generator"
+    title: "1. From Discrete Generators to Continuous Lie Groups U(1)"
+    object: >
+      In Pack 1, a single generator r (+120°) generated the finite cyclic subgroup Z₃ = {e, r, r²}
+      (r³ = e). Taking an N-gon as N → ∞ turns discrete steps δθ = 2π/N into a continuous
+      circle of rotations U(1) = { e^(iθ) : θ ∈ (−π, π] }.
+    law: >
+      Exponential Map (Lie Algebra → Lie Group):
+      For an infinitesimal step δθ, e^(i δθ) ≈ 1 + i δθ, where T = i (or −i) is the
+      HERMITIAN GENERATOR of U(1). Repeating N steps gives e^(iθ) = lim_{N→∞} (1 + iθ/N)^N.
+    invariant: >
+      Every element g(θ) = e^(iθ) satisfies g†g = e^(−iθ)e^(iθ) = 1 (unitarity) and forms
+      an Abelian 1-parameter Lie group: e^(iθ₁) · e^(iθ₂) = e^(i(θ₁ + θ₂)).
+    proof: |
+      FROM FINITE CYCLIC GROUPS Z_N TO THE LIE GROUP U(1)
+
+      1. Finite Cyclic Subgroup Z_N:
+         A regular N-gon has rotation generator r_N = e^(i 2π / N) satisfying (r_N)^N = 1.
+         • N = 3 (Triangle):  steps of 120° = 2π/3 rad
+         • N = 4 (Square):    steps of  90° = 2π/4 rad
+         • N → ∞ (Circle):    infinitesimal steps δθ → 0 generate EVERY angle θ ∈ (−π, π]!
+
+      2. The Lie Algebra u(1):
+         Differentiating g(θ) = e^(iθ) at the identity θ = 0 gives the tangent generator:
+           (dg / dθ)|_{θ=0} = i.
+         In physics, we write g(θ) = exp(−i θ Q), where Q is the Hermitian charge generator!
     task: >
-      Practice moving the highlight cursor left and right with ←/→ (or h/l), and
-      twisting any dial up or down with ↑/↓ (or k/j). Press [n] whenever you feel ready!
+      Select Site S0 and press ↑ repeatedly to step smoothly around the continuous U(1)
+      circle (0.25 rad per step), observing that unlike D₃, every intermediate angle is valid.
     initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     initial_links: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     goal:
       type: observe
 
-  - id: "clocks_and_agreement"
-    title: "2. Neighbor Agreement"
-    analogy: >
-      Imagine 6 people standing in a circle holding compasses. When everyone points the
-      same way, there is zero disagreement—just like a calm, flat wave.
-    concept: >
-      In physics, "kinetic energy" measures how sharply a field changes from one site
-      to the next. When all arrows match, both tension bars sit at 0.000.
+  - id: "u1_01_global_symmetry"
+    title: "2. Matter Fields & Global U(1) Symmetry"
+    object: >
+      Assign a unit complex matter field ψₓ = e^(iθₓ) ∈ U(1) to each lattice site
+      x ∈ {0..5}, where θₓ ∈ (−π, π] is an internal phase angle and links Aₓ = 0.
+    law: >
+      Global U(1) Transformation:  ψₓ ↦ e^(iα) ψₓ  for a constant angle α across all sites.
+      Every clock hand rotates by the exact same angle α simultaneously.
+    invariant: >
+      Naive Kinetic Tension:  E_naive = ∑ₓ |ψₓ₊₁ − ψₓ|² = ∑ₓ |e^(iθₓ₊₁) − e^(iθₓ)|²
+      is invariant ONLY when α is identical at every site (global symmetry).
+    proof: |
+      GLOBAL U(1) INVARIANCE OF LATTICE GRADIENT ENERGY
+
+      1. Each term in the naive kinetic energy measures chord length squared on the unit circle:
+           |ψₓ₊₁ − ψₓ|² = |e^(iθₓ₊₁) − e^(iθₓ)|²
+                        = 2 − 2 cos(θₓ₊₁ − θₓ) = 4 sin²((θₓ₊₁ − θₓ)/2).
+
+      2. Under a GLOBAL phase rotation ψₓ ↦ e^(iα) ψₓ (same α at every site x):
+           |e^(iα)ψₓ₊₁ − e^(iα)ψₓ|² = |e^(iα)|² · |ψₓ₊₁ − ψₓ|² = 1 · |ψₓ₊₁ − ψₓ|².
+
+      3. By Noether's Theorem, this global U(1) phase symmetry yields conservation of electric charge!
     task: >
-      Move onto [S2] with ←/→ and press ↑ until its arrow tilts away from its neighbors
-      (pushing the bars above 0.50). Both bars rise together because S2 genuinely differs.
+      Select Site S0 and twist θ₀ using ↑/↓ until Naive Tension rises above 2.0,
+      demonstrating that non-uniform phase differences carry gradient energy.
     initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     initial_links: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     goal:
       type: naive_tension_above
-      min: 0.5
+      min: 2.0
 
-  - id: "global_shift"
-    title: "3. Global Symmetry (Everyone Turns Together)"
-    analogy: >
-      What if all 6 people turn 90° clockwise together? Even though every single arrow
-      now points South instead of East, everyone still agrees with their neighbors!
-    concept: >
-      Rotating every site by the exact same angle is a GLOBAL symmetry. Because no
-      relative angles changed, the physical tension stays completely unchanged at zero.
-    task: >
-      Press [g] once on each site S0 through S5 in turn (or twist each site to +1.00)
-      so all 6 arrows point the same way again and True Physical Tension drops below 0.05.
-    initial_sites: [1.0, 1.0, 0.0, 1.0, 1.0, 1.0]
-    initial_links: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-    goal:
-      type: covariant_tension_below
-      max: 0.05
+  - id: "u1_02_local_breaks_naive"
+    title: "3. Local Phase Rotations Break Ordinary Differences"
+    object: >
+      Promote the symmetry parameter α to a site-dependent field αₓ ∈ (−π, π], allowing
+      each site x to choose its own local phase reference frame independently.
+    law: >
+      Local U(1) Transformation:  ψₓ ↦ e^(iαₓ) ψₓ  with αₓ ≠ αₓ₊₁.
+      Ordinary neighbor subtraction transforms as:  ψₓ₊₁ − ψₓ ↦ e^(iαₓ₊₁)ψₓ₊₁ − e^(iαₓ)ψₓ.
+    invariant: >
+      Because e^(iαₓ₊₁) ≠ e^(iαₓ), the naive difference |ψₓ₊₁ − ψₓ|² is NOT gauge-invariant;
+      comparing phases across distinct local frames without a connection is unphysical.
+    proof: |
+      WHY LOCAL SYMMETRY DEMANDS A GAUGE FIELD
 
-  - id: "twisted_rulers"
-    title: "4. Local Symmetry & Why Bridges Exist"
-    analogy: >
-      Now suppose ONLY person S2 secretly rotates their compass dial, changing what
-      they call 'North'. Nothing physically moved—they just changed their local ruler!
-    concept: >
-      The Red bar compares raw arrows and gets fooled. The Green bar uses the Magenta
-      bridges (A_i—the gauge field!) to translate between local dials before comparing.
+      1. In relativistic field theory, signals cannot travel faster than c, so choosing a
+         phase convention αₓ at site x cannot instantaneously force the same choice αₓ₊₁ at x+1.
+
+      2. Evaluate the ordinary difference under ψₓ ↦ e^(iαₓ) ψₓ:
+           Δ_naive ψ' = e^(iαₓ₊₁) ψₓ₊₁ − e^(iαₓ) ψₓ
+                      = e^(iαₓ) [ e^(i(αₓ₊₁ − αₓ)) ψₓ₊₁ − ψₓ ].
+
+      3. The extra phase factor e^(i(αₓ₊₁ − αₓ)) acts like a spurious force unless we introduce
+         a compensating connection field Uₓ on the link between x and x+1.
     task: >
-      Select [S2] and press [g] several times. [g] twists S2's dial AND updates its
-      two bridges (A1, A2). Watch the Red bar jump while the Green bar stays at 0.000!
+      Press [g] on Site S2 to apply a local phase twist α₂ = +0.50 rad. Observe Red
+      Naive Tension jump while Green Covariant Tension remains locked at 0.000.
     initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     initial_links: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     goal:
       type: naive_breaks_covariant
-      min_diff: 0.8
+      min_diff: 0.4
 
-  - id: "healing_a_kink"
-    title: "5. Using a Bridge to Translate"
-    analogy: >
-      Right now S3's clock is tilted by +1.00 rad while every bridge is 0.00, creating
-      real physical tension between S2, S3, and S4.
-    concept: >
-      In physics, the gauge field A_i tells particles how much to rotate as they hop
-      from site i to site i+1. Adjusting A2 and A3 compensates for S3's local frame.
+  - id: "u1_03_gauge_connection"
+    title: "4. The Gauge Connection Uₓ = e^(−iAₓ) & Covariant Derivative"
+    object: >
+      Introduce a directed link variable (gauge field) Aₓ ∈ (−π, π] on each edge x → x+1,
+      forming the parallel transporter Uₓ = e^(−iAₓ) ∈ U(1).
+    law: >
+      Compensating Link Transformation:  Aₓ ↦ Aₓ + (αₓ₊₁ − αₓ),  so  Uₓ ↦ e^(iαₓ) Uₓ e^(−iαₓ₊₁).
+      Define the Lattice Covariant Difference:  Dₓψ = Uₓ ψₓ₊₁ − ψₓ = e^(−iAₓ)ψₓ₊₁ − ψₓ.
+    invariant: >
+      Covariant Kinetic Energy:  E_cov = ∑ₓ |Uₓ ψₓ₊₁ − ψₓ|² is 100% invariant under
+      arbitrary local twists αₓ because Dₓψ ↦ e^(iαₓ)(Dₓψ) and |e^(iαₓ)|² = 1.
+    proof: |
+      ALGEBRAIC PROOF OF COVARIANT DERIVATIVE INVARIANCE
+
+      1. Define the covariant forward difference:
+           Dₓψ = Uₓ ψₓ₊₁ − ψₓ = e^(−iAₓ) ψₓ₊₁ − ψₓ.
+
+      2. Apply the simultaneous local gauge transformation:
+           ψₓ   ↦ e^(iαₓ) ψₓ
+           ψₓ₊₁ ↦ e^(iαₓ₊₁) ψₓ₊₁
+           Aₓ   ↦ Aₓ + αₓ₊₁ − αₓ   ⇒   Uₓ ↦ e^(−iAₓ − iαₓ₊₁ + iαₓ)
+
+      3. Substitute into D'ₓψ':
+           D'ₓψ' = e^(−iAₓ − iαₓ₊₁ + iαₓ) · e^(iαₓ₊₁) ψₓ₊₁ − e^(iαₓ) ψₓ
+                 = e^(iαₓ) [ e^(−iAₓ) ψₓ₊₁ − ψₓ ]
+                 = e^(iαₓ) (Dₓψ).
+
+      4. Taking the squared modulus eliminates the overall phase:
+           |D'ₓψ'|² = |e^(iαₓ)|² |Dₓψ|² = |Dₓψ|².   Q.E.D.
     task: >
-      Move to link ─A2─ and press ↑ until it reaches +1.00, then adjust ─A3─ to -1.00
-      to drop True Physical Tension (Green bar) below 0.05.
-    initial_sites: [0.0, 0.0, 0.0, 1.0, 0.0, 0.0]
+      Site S1 is twisted to θ₁ = +1.00 rad. Select Link A0 (magenta) and adjust A₀
+      with ↑ until U₀ transports ψ₁ onto ψ₀ and Covariant Tension drops below 0.05!
+    initial_sites: [0.0, 1.0, 0.0, 0.0, 0.0, 0.0]
     initial_links: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     goal:
       type: covariant_tension_below
       max: 0.05
 
-  - id: "trapped_flux"
-    title: "6. Magnetic Flux Cannot Be Erased"
-    analogy: >
-      Walk around a curved globe keeping a spear 'straight'—when you return to the start,
-      the spear points in a new direction. That leftover angle measures curvature!
-    concept: >
-      Every link starts with A_i = 0.25 rad, creating a net loop twist (Magnetic Flux Φ).
-      You can gauge away individual links, but you can never erase the closed-loop total.
+  - id: "u1_04_parallel_transport"
+    title: "5. Parallel Transport Along an Open Path"
+    object: >
+      Along a path γ = (x₀ → x₁ → … → xₖ), the ordered product of link variables
+      U(γ) = ∏ e^(−iAₓ) defines parallel transport of ψ from x₀ to xₖ.
+    law: >
+      Transport Equation:  ψ_transported(x₁) = e^(iA₀) ψ(x₀), compared directly against
+      the local matter state ψ(x₁) = e^(iθ₁).
+    invariant: >
+      Parallel transport compatibility (U₀ ψ₁ = ψ₀) is preserved under every local gauge
+      transformation [g] at either endpoint.
+    proof: |
+      PARALLEL TRANSPORT & CONTINUUM LIMIT (A_μ)
+
+      1. In continuum differential geometry, parallel transport along a curve γ satisfies:
+           (dx^μ / dλ) (∂_μ − i q A_μ) ψ = 0   ⇒   ψ(x + dx) = e^(i q A_μ dx^μ) ψ(x).
+
+      2. On a lattice of spacing a, the discrete link angle is the line integral:
+           Aₓ = ∫ₓ^{x+a} q A_μ(s) ds^μ.
+
+      3. A matter field is "covariantly constant" along edge x whenever ψₓ₊₁ = e^(iAₓ) ψₓ,
+         meaning Dₓψ = 0 (zero kinetic tension on that link).
     task: >
-      Press [f] to gauge-fix A0 through A4 to zero. Watch how the entire ring's magnetic
-      flux gets cornered into the final link ─A5─!
-    initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-    initial_links: [0.25, 0.25, 0.25, 0.25, 0.25, 0.25]
+      Press [t] on Site S0 to watch parallel transport across Link A0 (MATCH!), then
+      press [g] on S1 and press [t] again to verify that transport still matches!
+    initial_sites: [0.0, 0.75, 1.50, 1.50, 0.75, 0.0]
+    initial_links: [0.75, 0.75, 0.0, -0.75, -0.75, 0.0]
     goal:
-      type: flux_trapped_in_last_link
-      min_flux: 1.0
+      type: observe
+
+  - id: "u1_05_exercise_flat_connection"
+    title: "6. Exercise: Solve for a Flat Connection Aₓ"
+    object: >
+      Given fixed site phases θ₀ = +0.50 rad, θ₁ = −0.75 rad, and θ₂ = +0.25 rad on
+      sites S0, S1, S2, find the link angles A₀ and A₁ that make the covariant derivative vanish.
+    law: >
+      Zero-Tension Condition:  Dₓψ = e^(−iAₓ) ψₓ₊₁ − ψₓ = 0  ⟺  Aₓ = θₓ₊₁ − θₓ (mod 2π).
+    invariant: >
+      When every link satisfies Aₓ = θₓ₊₁ − θₓ, total covariant energy E_cov = 0.000
+      and parallel transport [t] matches across every edge.
+    proof: |
+      WORKED SOLUTION: SOLVING Aₓ = θₓ₊₁ − θₓ
+
+      1. Edge A0 (S0 → S1):
+           A₀ = θ₁ − θ₀ = (−0.75) − (+0.50) = −1.25 rad.
+
+      2. Edge A1 (S1 → S2):
+           A₁ = θ₂ − θ₁ = (+0.25) − (−0.75) = +1.00 rad.
+
+      3. Edge A2 (S2 → S3, where θ₃ = 0.00):
+           A₂ = θ₃ − θ₂ = (0.00) − (+0.25) = −0.25 rad  (already set!).
+    task: >
+      Exercise: Calculate A₀ = θ₁ − θ₀ and A₁ = θ₂ − θ₁, then adjust Links A0 and A1
+      using ↑/↓ until total Covariant Tension drops below 0.02!
+    initial_sites: [0.50, -0.75, 0.25, 0.0, 0.0, 0.0]
+    initial_links: [0.0, 0.0, -0.25, 0.0, 0.0, 0.0]
+    goal:
+      type: covariant_tension_below
+      max: 0.02

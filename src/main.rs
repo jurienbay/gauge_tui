@@ -1,6 +1,6 @@
 mod lesson;
-mod math;
-mod models;
+mod physics;
+mod scene;
 mod ui;
 
 use crossterm::{
@@ -9,25 +9,25 @@ use crossterm::{
     terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
 use lesson::{load_all_packs, LessonPack};
-use models::{GaugeModel, TransportAnim};
+use physics::{AnimState, PhysicsModel};
 use ratatui::{backend::CrosstermBackend, Terminal};
 use std::collections::HashSet;
 use std::io;
 use std::time::Duration;
-use ui::{render, UiState};
+use ui::{render, UiView};
 
 struct App {
     packs: Vec<LessonPack>,
     pack_idx: usize,
     step_idx: usize,
-    model: Box<dyn GaugeModel>,
+    model: Box<dyn PhysicsModel>,
     cursor: usize,
     feedback: String,
     menu_open: bool,
     menu_cursor: usize,
-    completed_ids: HashSet<String>,
-    transport: Option<TransportAnim>,
     math_open: bool,
+    completed_ids: HashSet<String>,
+    anim: Option<AnimState>,
 }
 
 impl App {
@@ -39,12 +39,12 @@ impl App {
             step_idx: 0,
             model,
             cursor: 0,
-            feedback: "Read the guide on the left, or press [m] to browse all lessons.".into(),
+            feedback: "Press [e] Math Proof, [t] Transport, [g] Gauge Transform, [f] Gauge-Fix, or [m] Lessons.".into(),
             menu_open: false,
             menu_cursor: 0,
-            completed_ids: HashSet::new(),
-            transport: None,
             math_open: false,
+            completed_ids: HashSet::new(),
+            anim: None,
         };
         app.record_completion();
         app
@@ -61,17 +61,34 @@ impl App {
         }
     }
 
+    fn flush_anim(&mut self) {
+        if let Some(active) = self.anim.take() {
+            match active {
+                AnimState::Gauge { site, progress } => {
+                    let rem = (1.0 - progress).max(0.0);
+                    if rem > 0.0 {
+                        self.model.step_gauge(site, rem);
+                    }
+                }
+                AnimState::FixSweep { link_idx, .. } => {
+                    for i in link_idx..self.model.fix_sweep_len() {
+                        self.model.fix_link(i);
+                    }
+                }
+                AnimState::Transport { .. } => {}
+            }
+            self.record_completion();
+        }
+    }
+
     fn load_location(&mut self, pack_idx: usize, step_idx: usize) {
         self.pack_idx = pack_idx;
         self.step_idx = step_idx;
         self.model = self.packs[pack_idx].build_model(step_idx);
         self.cursor = 0;
-        self.transport = None;
-        self.feedback = format!(
-            "Loaded [{}]: {}",
-            self.packs[pack_idx].title,
-            self.current_step().title
-        );
+        self.anim = None;
+        self.math_open = false;
+        self.feedback = format!("Loaded: {}", self.current_step().title);
         self.record_completion();
     }
 
@@ -81,15 +98,6 @@ impl App {
             .enumerate()
             .flat_map(|(p, pack)| (0..pack.steps.len()).map(move |s| (p, s)))
             .collect()
-    }
-
-    fn open_menu(&mut self) {
-        self.menu_cursor = self
-            .all_locations()
-            .iter()
-            .position(|&(p, s)| p == self.pack_idx && s == self.step_idx)
-            .unwrap_or(0);
-        self.menu_open = true;
     }
 
     fn step_relative(&mut self, delta: isize) {
@@ -108,13 +116,12 @@ impl App {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let lessons_dir = if std::path::Path::new("lessons").is_dir() {
+    let dir = if std::path::Path::new("lessons").is_dir() {
         "lessons"
     } else {
         "/usr/share/gauge_tui/lessons"
     };
-    let packs = load_all_packs(lessons_dir)?;
-    let mut app = App::new(packs);
+    let mut app = App::new(load_all_packs(dir)?);
 
     enable_raw_mode()?;
     let mut stdout = io::stdout();
@@ -122,29 +129,80 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut terminal = Terminal::new(CrosstermBackend::new(stdout))?;
 
     loop {
+        let step = app.current_step();
+        let goal_met = app.model.check_goal(&step.goal);
+        let scene = app.model.build_scene(app.cursor, app.anim);
+
         terminal.draw(|f| {
-            let state = UiState {
+            let view = UiView {
                 packs: &app.packs,
                 pack_idx: app.pack_idx,
-                step_index: app.step_idx,
-                step: app.current_step(),
-                model: app.model.as_ref(),
-                cursor: app.cursor,
+                step_idx: app.step_idx,
+                step,
+                goal_met,
+                scene: &scene,
                 feedback: &app.feedback,
                 menu_open: app.menu_open,
                 menu_cursor: app.menu_cursor,
-                completed_ids: &app.completed_ids,
-                transport: app.transport,
                 math_open: app.math_open,
+                completed_ids: &app.completed_ids,
             };
-            render(f, &state);
+            render(f, &view);
         })?;
 
         app.model.tick(0.05);
-        if let Some(ref mut anim) = app.transport {
-            anim.progress += 0.025;
-            if anim.progress >= 1.0 {
-                app.transport = None;
+
+        if let Some(current) = app.anim {
+            match current {
+                AnimState::Transport {
+                    from_site,
+                    progress,
+                } => {
+                    let next_p = progress + 0.022;
+                    app.anim = if next_p >= 1.0 {
+                        None
+                    } else {
+                        Some(AnimState::Transport {
+                            from_site,
+                            progress: next_p,
+                        })
+                    };
+                }
+                AnimState::Gauge { site, progress } => {
+                    let delta = 0.04_f64.min((1.0 - progress).max(0.0));
+                    app.model.step_gauge(site, delta);
+                    let next_p = progress + delta;
+                    app.record_completion();
+                    app.anim = if next_p >= 1.0 {
+                        None
+                    } else {
+                        Some(AnimState::Gauge {
+                            site,
+                            progress: next_p,
+                        })
+                    };
+                }
+                AnimState::FixSweep { link_idx, progress } => {
+                    let next_p = progress + 0.08;
+                    if next_p >= 1.0 {
+                        app.model.fix_link(link_idx);
+                        app.record_completion();
+                        if link_idx + 1 < app.model.fix_sweep_len() {
+                            app.anim = Some(AnimState::FixSweep {
+                                link_idx: link_idx + 1,
+                                progress: 0.0,
+                            });
+                        } else {
+                            app.anim = None;
+                            app.feedback = "Gauge-fixing sweep complete!".into();
+                        }
+                    } else {
+                        app.anim = Some(AnimState::FixSweep {
+                            link_idx,
+                            progress: next_p,
+                        });
+                    }
+                }
             }
         }
 
@@ -162,10 +220,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 match key.code {
                     KeyCode::Esc | KeyCode::Char('m') | KeyCode::Char('q') => app.menu_open = false,
                     KeyCode::Down | KeyCode::Char('j') => {
-                        app.menu_cursor = (app.menu_cursor + 1) % locs.len();
+                        app.menu_cursor = (app.menu_cursor + 1) % locs.len()
                     }
                     KeyCode::Up | KeyCode::Char('k') => {
-                        app.menu_cursor = (app.menu_cursor + locs.len() - 1) % locs.len();
+                        app.menu_cursor = (app.menu_cursor + locs.len() - 1) % locs.len()
                     }
                     KeyCode::Enter => {
                         let (p, s) = locs[app.menu_cursor];
@@ -185,50 +243,67 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 continue;
             }
 
-            let total_items = app.model.selectable_count();
+            let total = app.model.selectable_count();
             match key.code {
-                KeyCode::Char('e') => app.math_open = !app.math_open,
                 KeyCode::Char('q') | KeyCode::Esc => break,
-                KeyCode::Char('m') => app.open_menu(),
-                KeyCode::Right | KeyCode::Char('l') => app.cursor = (app.cursor + 1) % total_items,
-                KeyCode::Left | KeyCode::Char('h') => {
-                    app.cursor = (app.cursor + total_items - 1) % total_items
+                KeyCode::Char('e') => app.math_open = true,
+                KeyCode::Char('m') => {
+                    app.menu_cursor = app
+                        .all_locations()
+                        .iter()
+                        .position(|&(p, s)| p == app.pack_idx && s == app.step_idx)
+                        .unwrap_or(0);
+                    app.menu_open = true;
                 }
+                KeyCode::Right | KeyCode::Char('l') => app.cursor = (app.cursor + 1) % total,
+                KeyCode::Left | KeyCode::Char('h') => app.cursor = (app.cursor + total - 1) % total,
                 KeyCode::Up | KeyCode::Char('k') => {
-                    app.feedback = app.model.adjust_selected(app.cursor, 1);
+                    app.flush_anim();
+                    app.feedback = app.model.adjust(app.cursor, 1);
                     app.record_completion();
                 }
                 KeyCode::Down | KeyCode::Char('j') => {
-                    app.feedback = app.model.adjust_selected(app.cursor, -1);
+                    app.flush_anim();
+                    app.feedback = app.model.adjust(app.cursor, -1);
                     app.record_completion();
                 }
                 KeyCode::Char('x') => {
-                    if let Some(msg) = app.model.secondary_action(app.cursor) {
+                    app.flush_anim();
+                    if let Some(msg) = app.model.secondary(app.cursor) {
                         app.feedback = msg;
                         app.record_completion();
                     }
                 }
                 KeyCode::Char('g') => {
+                    app.flush_anim();
                     let site = app.model.site_for_cursor(app.cursor);
-                    app.feedback = app.model.local_gauge_transform(site);
-                    app.record_completion();
+                    app.anim = Some(AnimState::Gauge {
+                        site,
+                        progress: 0.0,
+                    });
                 }
                 KeyCode::Char('f') => {
-                    app.feedback = app.model.axial_gauge_fix();
-                    app.record_completion();
+                    app.flush_anim();
+                    if app.model.fix_sweep_len() > 0 {
+                        app.anim = Some(AnimState::FixSweep {
+                            link_idx: 0,
+                            progress: 0.0,
+                        });
+                    }
                 }
                 KeyCode::Char('t') => {
+                    app.flush_anim();
                     let from_site = app.model.site_for_cursor(app.cursor);
-                    app.transport = Some(TransportAnim {
+                    app.anim = Some(AnimState::Transport {
                         from_site,
                         progress: 0.0,
                     });
-                    app.feedback = format!("Parallel-transporting around loop from S{from_site}!");
                 }
                 KeyCode::Char('n') => app.step_relative(1),
                 KeyCode::Char('p') => app.step_relative(-1),
                 KeyCode::Char('r') => app.load_location(app.pack_idx, app.step_idx),
                 KeyCode::Char(c) => {
+                    app.flush_anim();
                     if let Some(msg) = app.model.on_key(c) {
                         app.feedback = msg;
                         app.record_completion();

@@ -1,95 +1,157 @@
-title: "Pure Gauge vs. Real Magnetic Fields"
+mode: u1
+title: "3. Curvature & Holonomy: Pure Gauge vs. Magnetic Flux"
 steps:
-  - id: "illusion_of_a_field"
-    title: "1. Spot a 'Fake' Gauge Field (Pure Gauge)"
-    analogy: >
-      Imagine a road trip where every mile marker is misprinted, so it looks like
-      you're climbing uphill—even though the ground is completely flat. If the twists
-      around a closed loop add up to zero, the field is just a coordinate illusion!
-    concept: >
-      Right now links A0..A5 look messy (+0.50, -0.50, +0.75, -0.75, +0.25, -0.25),
-      yet Net Magnetic Flux Φ = 0.000! That means it is a "pure gauge" configuration
-      that can be completely erased without leaving a trace.
+  - id: "flux_01_pure_gauge"
+    title: "1. Pure Gauge Configurations (Zero Curvature)"
+    object: >
+      A link configuration Aₓ is PURE GAUGE if it can be written as a discrete gradient
+      Aₓ = θₓ₊₁ − θₓ for some single-valued site potential θₓ ∈ U(1).
+    law: >
+      Closed-Loop Wilson Holonomy:  W = ∏ₓ e^(−iAₓ) = e^(−iΦ), where Φ = ∑ₓ Aₓ (mod 2π)
+      is the net magnetic flux piercing the closed ring.
+    invariant: >
+      For any pure gauge field Aₓ = θₓ₊₁ − θₓ, telescoping cancellation gives Φ = 0
+      and W = 1 (flat connection / zero physical magnetic field).
+    proof: |
+      TELESCOPING SUM OF A PURE GAUGE CONNECTION
+
+      1. Suppose Aₓ = θₓ₊₁ − θₓ around a closed N-site ring (with periodic boundary θ_N = θ₀):
+           Φ = ∑_{x=0}^{N−1} Aₓ = (θ₁ − θ₀) + (θ₂ − θ₁) + ⋯ + (θ₀ − θ_{N−1}) = 0.
+
+      2. Choosing local gauge angles αₓ = −θₓ transforms every link to:
+           A'ₓ = Aₓ + (αₓ₊₁ − αₓ) = (θₓ₊₁ − θₓ) − (θₓ₊₁ − θₓ) = 0.
+
+      3. Conclusion: Any gauge field with W = 1 (Φ = 0) is physically indistinguishable from
+         empty vacuum (Aₓ = 0 everywhere).
     task: >
-      Press [f] to gauge-fix the ring. Because Φ = 0, watch ALL six links A0..A5
-      collapse to 0.000 simultaneously!
-    initial_sites: [0.0, 0.5, 0.0, 0.75, 0.0, 0.25]
-    initial_links: [0.5, -0.5, 0.75, -0.75, 0.25, -0.25]
+      Here A₀..A₅ are non-zero, yet net flux Φ = 0.00 rad. Press [f] to run the axial
+      gauge-fixing sweep and eliminate every single link field to 0.00!
+    initial_sites: [0.0, 0.5, 1.2, 0.4, -0.6, -0.2]
+    initial_links: [0.5, 0.7, -0.8, -1.0, 0.4, 0.2]
     goal:
       type: covariant_tension_below
       max: 0.05
 
-  - id: "why_pure_gauge_has_zero_energy"
-    title: "2. Pure Gauge Costs Zero Energy"
-    analogy: >
-      In nature, creating a real magnetic field costs energy—like charging an
-      electromagnet. Re-labeling your ruler costs zero energy, so the vacuum
-      (lowest-energy state) includes all pure-gauge configurations.
-    concept: >
-      Starting from empty space (all sites and links at 0.00), applying local gauge
-      twists [g] creates non-zero link values A_i, yet True Physical Tension stays
-      at 0.000 because the matter clocks rotate in lockstep with the links.
+  - id: "flux_02_trapped_holonomy"
+    title: "2. Non-Trivial Holonomy & Axial Gauge Fixing"
+    object: >
+      When ∑ₓ Aₓ ≠ 0 (mod 2π), no single-valued phase potential θₓ can flatten all links
+      simultaneously; the ring encloses a genuine physical magnetic flux Φ.
+    law: >
+      Axial Gauge Fixing:  Using local twists at S1..S5, links A₀..A₄ can be gauged to 0,
+      which concentrates the entire gauge-invariant flux onto A₅ = Φ.
+    invariant: >
+      Wilson Loop W = e^(−iΦ) is strictly invariant under all local gauge transformations
+      and axial gauge-fixing sweeps.
+    proof: |
+      AXIAL GAUGE FIXING & TOPOLOGICAL OBSTRUCTION
+
+      1. We have 6 link variables (A₀..A₅) and 6 local gauge parameters (α₀..α₅),
+         but a global constant shift αₓ = α leaves all links unchanged (5 independent degrees of freedom).
+
+      2. Setting α₁ = −A₀, α₂ = −(A₀ + A₁), …, α₅ = −∑_{k=0}^4 A_k forces:
+           A'₀ = A'₁ = A'₂ = A'₃ = A'₄ = 0.
+
+      3. Because Φ = ∑_{k=0}^5 A'ₖ is gauge-invariant, the final link is forced to hold:
+           A'₅ = Φ.   (No single-valued gauge choice can remove A'₅ when Φ ≠ 0!)
     task: >
-      Move around the ring and press [g] on at least three different sites to create
-      a wild-looking link field while keeping True Physical Tension (Green) at 0.000.
+      The ring carries net flux Φ = +1.50 rad (+0.25 rad per link). Press [f] to gauge-fix
+      A₀..A₄ to 0.00 and verify that all +1.50 rad of flux is trapped on Link A₅!
+    initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    initial_links: [0.25, 0.25, 0.25, 0.25, 0.25, 0.25]
+    goal:
+      type: flux_trapped_in_last_link
+      min_flux: 1.45
+
+  - id: "flux_03_dirac_quantization"
+    title: "3. Dirac 2π Flux Quantization (Invisible Solenoid)"
+    object: >
+      Because matter fields couple to the gauge potential via the group element
+      W = e^(−iΦ) ∈ U(1) rather than Φ directly, flux is observable only modulo 2π.
+    law: >
+      Periodicity Law:  Φ ↦ Φ + 2π  ⇒  W = e^(−i(Φ + 2π)) = e^(−iΦ) = 1.
+      A solenoid carrying an integer multiple of the flux quantum Φ₀ = 2π produces no phase shift.
+    invariant: >
+      Detector intensity I(S3) = cos²(Φ/2) equals 100% both at Φ = 0 and at Φ = 2π.
+    proof: |
+      DIRAC FLUX QUANTIZATION & MONOPOLE CONDITION
+
+      1. In physical units (restoring ħ and charge q), the dimensionless loop phase is:
+           Φ = (q / ħ) ∮ A · dx = (q / ħ) Φ_magnetic.
+
+      2. When Φ_magnetic = n · (2π ħ / q) = n Φ₀ (integer multiples of the London flux quantum):
+           W = e^(−i · 2π n) = +1.
+         All interference fringes return to their zero-field positions—a quantized Dirac string
+         is completely invisible to charged particles of charge q!
+    task: >
+      Press [1] to compare Φ = 0 (100% constructive arrival), or adjust links until
+      Φ = ±π where W = −1 flips the relative sign between paths!
     initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     initial_links: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     goal:
-      type: naive_breaks_covariant
-      min_diff: 1.5
+      type: observe
 
-  - id: "aharonov_bohm_ring"
-    title: "3. The Aharonov–Bohm Effect (Flux Without Local Force)"
-    analogy: >
-      Imagine a magnetic solenoid threaded through the center of our ring. Even if
-      particles on the ring never touch the magnet inside, completing a full loop
-      around it shifts their quantum phase!
-    concept: >
-      Here every link is tiny (A_i = 0.30 rad), and all sites point East (0.00).
-      Notice that True Physical Tension (Green) is non-zero even though every site
-      arrow looks identical—because the enclosed flux Φ ≠ 0 prevents relaxing to zero.
-    task: >
-      Press [f] to push all 1.80 rad of flux onto ─A5─, then notice how True Physical
-      Tension (Green) stays stuck above zero—no gauge choice can flatten a flux-threaded ring!
-    initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-    initial_links: [0.3, 0.3, 0.3, 0.3, 0.3, 0.3]
-    goal:
-      type: flux_trapped_in_last_link
-      min_flux: 1.5
+  - id: "flux_04_aharonov_bohm"
+    title: "4. The Aharonov–Bohm Effect (Quantum Interference)"
+    object: >
+      A wavepacket entering at S0 splits into clockwise (γ₊) and counter-clockwise (γ₋)
+      amplitudes that recombine at detector S3 despite zero magnetic field along the ring itself.
+    law: >
+      Superposition Amplitude:  ψ(S3) = ½(e^(i∫_{γ₊} A·dx) + e^(i∫_{γ₋} A·dx)),
+      giving relative phase Δφ = ∮ A·dx = Φ.
+    invariant: >
+      Detector Probability:  |ψ(S3)|² = cos²(Φ/2) is 100% gauge-invariant and vanishes
+      identically when Φ = π (destructive interference).
+    proof: |
+      DERIVATION OF AHARONOV–BOHM DETECTOR INTENSITY
 
-  - id: "quantized_flux_vortex"
-    title: "4. Full 2π Twist = Invisible Flux (Dirac Quantization)"
-    analogy: >
-      Rotating a clock hand by a full 360° (2π radians ≈ 6.28 rad) brings it right back
-      where it started. In U(1) gauge theory, a loop enclosing an exact multiple of 2π
-      flux behaves just like empty space!
-    concept: >
-      Links A0..A4 start at +1.00 rad (total = +5.00 rad). Since 2π ≈ 6.283 rad,
-      nudging ─A5─ to +1.28 rad completes a full 2π loop twist, wrapping Net Flux Φ
-      back to ~0.000 rad!
-    task: >
-      Select ─A5─ and press ↑ until Net Magnetic Flux Φ wraps back near 0.000 rad,
-      then press [f] to verify all links can now be completely gauged away!
-    initial_sites: [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]
-    initial_links: [1.0, 1.0, 1.0, 1.0, 1.0, 0.0]
-    goal:
-      type: covariant_tension_below
-      max: 0.05
+      1. Let φ₊ = −(A₀ + A₁ + A₂) be the phase along the clockwise arm (0 → 1 → 2 → 3),
+         and φ₋ = +(A₃ + A₄ + A₅) be the phase along the counter-clockwise arm (0 → 5 → 4 → 3).
 
-  - id: "ab_interferometer"
-    title: "5. Tuning Constructive vs. Destructive Interference"
-    analogy: >
-      Send two ripples around opposite sides of a circular moat. Normally they meet
-      at the far side and double in height. Threading magnetic flux through the island
-      in the middle delays one ripple's phase until they cancel out completely!
-    concept: >
-      A quantum wave enters at S0, splits clockwise and counter-clockwise, and interferes
-      at detector S3 with intensity cos²(Φ/2). At Φ = 0 you get 100%; at Φ = π you get 0%.
+      2. Their phase difference equals the closed-loop flux:
+           φ₋ − φ₊ = A₀ + A₁ + A₂ + A₃ + A₄ + A₅ = Φ.
+
+      3. Compute the arrival probability at detector S3:
+           |ψ(S3)|² = | ½ e^(iφ₊) + ½ e^(iφ₋) |²
+                    = ¼ | 1 + e^(i(φ₋ − φ₊)) |²
+                    = ¼ | 1 + e^(iΦ) |² = ½ (1 + cos Φ) = cos²(Φ / 2).
+
+      4. At Φ = π (half a flux quantum), cos²(π/2) = 0: electrons NEVER arrive at S3!
     task: >
-      Press [Space] to animate the wavepacket, then slowly increase link angles (or press [2])
-      until Net Flux Φ reaches π (~3.14 rad) and S3 detector intensity drops below 5%!
+      Press [Space] to animate the wavepacket, then press [2] (or tune links to Φ = π)
+      to achieve complete destructive interference (|ψ(S3)|² ≤ 5%), then test [g] invariance!
     initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     initial_links: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     goal:
       type: destructive_interference
       max_detector: 0.05
+
+  - id: "flux_05_exercise_flux_cancellation"
+    title: "5. Exercise: Compute Net Flux Φ & Tune to Destructive Interference"
+    object: >
+      Links A0..A4 currently hold [+0.50, −0.25, +0.75, +0.50, −0.25] rad while A5 = 0.00 rad.
+      Compute the partial sum ∑_{k=0}^4 A_k and choose A5 so total flux equals Φ = π ≈ 3.14 rad.
+    law: >
+      Total Loop Flux:  Φ = (A₀ + A₁ + A₂ + A₃ + A₄) + A₅  (mod 2π).
+      Destructive Interference Condition:  cos²(Φ/2) = 0  ⟺  Φ = ±π.
+    invariant: >
+      Regardless of how flux is distributed across A0..A5, detector probability depends
+      solely on the gauge-invariant sum Φ = ∮ A·dx.
+    proof: |
+      WORKED SOLUTION: SUMMING LINK PHASES
+
+      1. Sum the first five links:
+           ∑_{k=0}^4 A_k = (+0.50) + (−0.25) + (+0.75) + (+0.50) + (−0.25)
+                         = +1.25 rad.
+
+      2. Solve for A₅ to reach Φ = π ≈ 3.14 rad:
+           A₅ = 3.14 − 1.25 = +1.89 rad  (7 or 8 presses of ↑ at +0.25 rad/step = +1.75 or +2.00 rad,
+           giving Φ = 3.00 or 3.25 rad where cos²(Φ/2) < 0.01!).
+    task: >
+      Exercise: Sum A0..A4, then adjust Link A5 with ↑ until total flux Φ ≈ π and detector
+      S3 intensity drops to ≤ 2%!
+    initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    initial_links: [0.50, -0.25, 0.75, 0.50, -0.25, 0.0]
+    goal:
+      type: destructive_interference
+      max_detector: 0.02

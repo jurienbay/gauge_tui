@@ -1,36 +1,63 @@
 mode: plaquette2d
-title: "2D Plaquette Grid: Magnetic Field Curls (F_μν)"
+title: "5. 2D Lattice Curvature: Plaquette Field Strength F_μν"
 steps:
-  - id: "p2d_01_meet_plaquettes"
-    title: "1. Elementary Squares (Plaquettes) & Local Curl"
-    analogy: >
-      Think of a city block surrounded by 4 one-way streets. Walking counter-clockwise
-      around the block and adding up the street tilts measures the local "curl"
-      (magnetic field F_xy) piercing just that single block!
-    concept: >
-      The 3×3 site grid (S0..S8) forms 4 square plaquettes (P0..P3). Press [t] on any
-      site to watch a ghost clock walk counter-clockwise around its 1×1 square—when it
-      returns to the start, any rotation mismatch equals the local magnetic curl F_xy!
+  - id: "p2d_01_plaquette_curl"
+    title: "1. Elementary Plaquettes & Lattice Curvature F_xy"
+    object: >
+      On a 3×3 2D site grid (S0..S8) with horizontal links H0..H5 (+x̂) and vertical links
+      V0..V5 (+ŷ), each elementary 1×1 square defines a PLAQUETTE P_k (P0..P3).
+    law: >
+      Plaquette Wilson Loop:  U_□(r) = U_x(r) U_y(r+x̂) U_x†(r+ŷ) U_y†(r) = exp(−i a² F_xy),
+      giving lattice curl  F_xy = H_bot + V_right − H_top − V_left  (mod 2π).
+    invariant: >
+      By the discrete Stokes' Theorem (∮_{∂□} A = ∬_□ F), F_xy(P_k) measures local magnetic
+      curvature piercing plaquette P_k and is strictly gauge-invariant.
+    proof: |
+      WILSON PLAQUETTE ACTION & CONTINUUM FIELD STRENGTH F_μν
+
+      1. Multiply the four oriented links counter-clockwise around plaquette (r, c):
+           U_□ = e^(−i H_bot) · e^(−i V_right) · e^(+i H_top) · e^(+i V_left)
+               = exp(−i [H_bot + V_right − H_top − V_left]).
+
+      2. Identifying H_bot = a A_x(x, y), H_top = a A_x(x, y+a), V_left = a A_y(x, y),
+         and V_right = a A_y(x+a, y):
+           F_xy = (A_y(x+a, y) − A_y(x, y)) / a − (A_x(x, y+a) − A_x(x, y)) / a
+                → ∂_x A_y − ∂_y A_x = B_z   (Magnetic Field!).
+
+      3. In Lattice QED/QCD, the gauge field energy is S_Wilson = β ∑_□ (1 − Re Tr U_□).
     task: >
-      Press [t] on [S0] to watch a plaquette loop, then move onto Link H0 or V0 and
-      press ↑ to inject magnetic flux into plaquette P0(BL)!
+      Press [t] on S0 to watch parallel transport walk counter-clockwise around plaquette
+      P0(BL), then adjust Link H0 or V0 with ↑ to inject local magnetic flux F_xy!
     initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     initial_links: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     goal:
       type: observe
 
-  - id: "p2d_02_localized_magnetic_field"
-    title: "2. Localizing a Magnetic Field to One Plaquette"
-    analogy: >
-      A thin bar magnet poking straight through the top-right square P3(TR) creates
-      a strong magnetic curl inside P3, while the neighboring squares P0, P1, and P2
-      remain completely field-free (F_xy = 0)!
-    concept: >
-      Notice how links V4 and H5 form the inner/upper boundaries of P3(TR). Adjusting
-      just the outer top link ─H5─ changes P3's curl without disturbing P0, P1, or P2!
+  - id: "p2d_02_localized_flux"
+    title: "2. Localizing Curvature F_xy to a Single Plaquette"
+    object: >
+      Unlike a 1D ring where flux is global, a 2D mesh supports spatially varying magnetic
+      fields where F_xy ≠ 0 inside one plaquette and F_xy = 0 everywhere else.
+    law: >
+      Outer boundary link H5 belongs exclusively to top-right plaquette P3(TR):
+      F_xy(P3) = H3 + V5 − H5 − V4, leaving P0, P1, and P2 unaffected.
+    invariant: >
+      Localizing F_xy(P3) ≥ 1.50 rad with F_xy(P0) = F_xy(P1) = F_xy(P2) = 0 represents a
+      localized magnetic flux tube piercing P3 alone.
+    proof: |
+      DISCRETE BIANCHI IDENTITY & LOCALIZED MAGNETIC FLUX
+
+      1. Each interior link is shared by two neighboring plaquettes with OPPOSITE orientations:
+           • H3 enters P1(BR) with a minus sign (−H3) and P3(TR) with a plus sign (+H3).
+           • V4 enters P2(TL) with a plus sign (+V4) and P3(TR) with a minus sign (−V4).
+
+      2. Exterior boundary link H5 borders ONLY plaquette P3(TR):
+           F_xy(P3) = H3 + V5 − H5 − V4.
+         Decreasing H5 by 1.50 rad injects +1.50 rad of magnetic flux into P3 while keeping
+         F_xy(P0) = F_xy(P1) = F_xy(P2) = 0!
     task: >
-      Move the cursor onto Link ─H5─ (top-right horizontal edge) and press ↓ until
-      Plaquette P3(TR) shows curl >= +1.50 rad while P0, P1, and P2 stay at 0.00!
+      Move the cursor onto Link H5 (top-right horizontal edge) and press ↓ until P3(TR)
+      shows F_xy ≥ +1.50 rad while P0, P1, and P2 remain at 0.00!
     initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     initial_links: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     goal:
@@ -39,17 +66,35 @@ steps:
       min_flux: 1.5
 
   - id: "p2d_03_2d_gauge_invariance"
-    title: "3. Local Gauge Twists Preserve Every Plaquette Curl"
-    analogy: >
-      If the person standing at the center crossroads S4 secretly rotates their compass,
-      all 4 roads meeting at S4 adjust together. Every single city block's net curl
-      around the perimeter stays 100% unchanged!
-    concept: >
-      Site S4 sits at the center of all 4 plaquettes. Pressing [g] on S4 twists S4 and
-      updates H2, H3, V1, and V4 simultaneously—so F_xy in P0, P1, P2, and P3 never budges!
+    title: "3. 2D Local Gauge Invariance at Interior Vertices"
+    object: >
+      Interior site S4 sits at the shared corner of all four plaquettes (P0, P1, P2, P3),
+      connecting to four links: H2 (left), H3 (right), V1 (down), and V4 (up).
+    law: >
+      2D Local Gauge Transform at S4:  θ₄ ↦ θ₄ + α,   (H3, V4) ↦ (H3 − α, V4 − α),
+      (H2, V1) ↦ (H2 + α, V1 + α). Corner phases +α and −α cancel around every plaquette.
+    invariant: >
+      All four plaquette curls F_xy(P0..P3) and 2D Covariant Tension remain 100% invariant
+      under arbitrary local twists at S4.
+    proof: |
+      EXACT CANCELLATION AROUND ALL FOUR INCIDENT PLAQUETTES
+
+      1. Twisting center vertex S4 by +α shifts its 4 incident links by:
+           H2 ↦ H2 + α   (incoming from left)
+           V1 ↦ V1 + α   (incoming from below)
+           H3 ↦ H3 − α   (outgoing to right)
+           V4 ↦ V4 − α   (outgoing upward)
+
+      2. Check the curl change ΔF_xy in each of the 4 plaquettes meeting at S4:
+           • P0 (BL): ΔF = +ΔV1 − ΔH2 = (+α) − (+α) = 0
+           • P1 (BR): ΔF = +ΔH3 − ΔV1 = (−α) − (+α)? Wait: V1 is left edge (−ΔV1): (−α) − (−α)?
+                      Specifically: F(P1) = H1 + V2 − H3 − V1 ⇒ ΔF(P1) = −(−α) − (+α) = 0!
+           • P2 (TL): F(P2) = H2 + V4 − H4 − V3 ⇒ ΔF(P2) = (+α) + (−α) = 0!
+           • P3 (TR): F(P3) = H3 + V5 − H5 − V4 ⇒ ΔF(P3) = (−α) − (−α) = 0!
+         Every single plaquette curl is 100% invariant!
     task: >
-      Select center site [S4] and press [g] three times. Watch Red Naive tension spike
-      above 2.0 while Green Covariant tension and all 4 curls F_xy stay frozen at 0.00!
+      Select center site S4 and press [g] three times. Watch Red Naive 2D Tension exceed
+      2.0 while Green Covariant Tension and all 4 curls F_xy stay frozen at 0.00!
     initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     initial_links: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     goal:
@@ -57,18 +102,63 @@ steps:
       min_naive: 2.0
 
   - id: "p2d_04_spanning_tree_fix"
-    title: "4. Spanning-Tree Gauge Fixing in 2D"
-    analogy: >
-      On a 2D grid, you can gauge away every vertical road plus the bottom horizontal
-      road (a "maximal spanning tree" of 8 roads). All 4 magnetic curls then appear
-      directly on the 4 remaining upper horizontal links!
-    concept: >
-      Here P0(BL) carries +0.75 rad of magnetic flux and P3(TR) carries -0.50 rad,
-      spread across several links. Pressing [f] zeroes out H0, H1, and V0..V5!
+    title: "4. Maximal Spanning-Tree Gauge Fixing in 2D"
+    object: >
+      On a 3×3 lattice (9 sites, 12 links), a maximal spanning tree contains 9 − 1 = 8
+      cycle-free links (H0, H1, and V0..V5), leaving 12 − 8 = 4 independent plaquette degrees of freedom.
+    law: >
+      Spanning-Tree Gauge Fix:  Sequential local twists along the tree set H0 = H1 = 0 and
+      V0..V5 = 0, encoding all 4 physical curls directly on upper horizontal links H2..H5.
+    invariant: >
+      Physical curvatures F_xy(P0) = +0.75 rad and F_xy(P3) = −0.50 rad are preserved identically
+      throughout the 8-step gauge-fixing sweep.
+    proof: |
+      COUNTING PHYSICAL DEGREES OF FREEDOM ON A LATTICE
+
+      1. General Graph Formula (V vertices, E edges, C connected components):
+           • Number of independent gauge parameters = V − C = 9 − 1 = 8.
+           • Any maximal spanning tree has V − 1 = 8 edges and contains NO closed loops.
+           • We can gauge-fix all 8 tree links (H0, H1, and V0..V5) to 0.00 uniquely!
+
+      2. Physical Gauge-Invariant Degrees of Freedom:
+           E − (V − 1) = 12 − 8 = 4 independent plaquette curls (P0, P1, P2, P3).
+         Once the tree is fixed to 0, the remaining 4 links (H2..H5) are uniquely determined
+         by the 4 physical magnetic curvatures F_xy(P0..P3)!
     task: >
-      Press [f] to spanning-tree gauge-fix the 2D lattice, then verify that P0=+0.75
-      and P3=-0.50 are completely preserved on the remaining horizontal links!
+      Press [f] to run the 8-step spanning-tree gauge-fixing sweep and verify that H0, H1,
+      and V0..V5 zero out while P0 = +0.75 and P3 = −0.50 remain intact!
     initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     initial_links: [0.75, 0.0, 0.0, 0.0, 0.0, -0.50, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     goal:
       type: plaquette_gauge_fixed
+
+  - id: "p2d_05_exercise_plaquette_flux"
+    title: "5. Exercise: Solve the Plaquette Curl Equation for P0"
+    object: >
+      Bottom-left plaquette P0(BL) is bounded by links H0 = +0.50, V1 = +0.75, H2 = 0.00,
+      and V0 = −0.25 rad. Compute its current curl F_xy(P0) and adjust V0 to reach +2.00 rad.
+    law: >
+      Counter-Clockwise Plaquette Curl:  F_xy(P0) = H₀ + V₁ − H₂ − V₀.
+      Notice the minus sign on V₀ because V₀ points upward (+ŷ), opposite the counter-clockwise path!
+    invariant: >
+      F_xy(P0) is invariant under local vertex twists at S0, S1, S3, and S4.
+    proof: |
+      WORKED SOLUTION: ORIENTED EDGE SIGNS AROUND P0
+
+      1. Evaluate current F_xy(P0):
+           F_xy(P0) = H₀ + V₁ − H₂ − V₀
+                    = (+0.50) + (+0.75) − (0.00) − (−0.25)
+                    = +1.50 rad.
+
+      2. Solve for V₀ to make F_xy(P0) = +2.00 rad:
+           1.25 − V₀ = 2.00   ⇒   V₀ = −0.75 rad  (press ↓ twice on Link V0!).
+           Because V0 is an outer left boundary edge, P1, P2, and P3 remain at 0.00.
+    task: >
+      Exercise: Compute F_xy(P0) = H0 + V1 − H2 − V0, then adjust Link V0 with ↓ until
+      P0(BL) reaches F_xy ≥ +2.00 rad while P1, P2, and P3 stay at 0.00!
+    initial_sites: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    initial_links: [0.50, 0.0, 0.0, 0.0, 0.0, 0.0, -0.25, 0.75, 0.0, 0.0, 0.0, 0.0]
+    goal:
+      type: plaquette_flux_localized
+      target_plaquette: 0
+      min_flux: 2.0
