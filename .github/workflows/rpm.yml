@@ -32,7 +32,7 @@ jobs:
         run: cargo build --release
 
       - name: Strip debug symbols
-        run: strip target/release/gauge_tui
+        run: strip target/release/gauge_tui && strip target/release/gauge_3d
 
       - name: Generate RPM package
         run: cargo generate-rpm

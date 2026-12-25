@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Gauge Lab 3D
+Comment=Interactive 3D lab for group theory, spinors, and lattice gauge theory
+Exec=gauge_3d
+Terminal=false
+Categories=Education;Science;Physics;Math;
+Keywords=physics;group-theory;spinors;gauge-theory;quantum;

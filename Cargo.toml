@@ -7,6 +7,7 @@ license = "AGPL"
 
 [dependencies]
 crossterm = "0.29"
+eframe = "0.29"
 nalgebra = "0.33"
 num-complex = "0.4"
 ratatui = "0.30"
@@ -16,7 +17,10 @@ serde_yaml = "0.9"
 [package.metadata.generate-rpm]
 assets = [
     { source = "target/release/gauge_tui", dest = "/usr/bin/gauge_tui", mode = "755" },
-    { source = "lessons/*", dest = "/usr/share/gauge_tui/lessons/", mode = "644" },
+    { source = "target/release/gauge_3d", dest = "/usr/bin/gauge_3d", mode = "755" },
+    { source = "lessons/*.yml", dest = "/usr/share/gauge_tui/lessons/", mode = "644" },
     { source = "man/gauge_tui.1", dest = "/usr/share/man/man1/gauge_tui.1", mode = "644", doc = true },
+    { source = "man/gauge_3d.1", dest = "/usr/share/man/man1/gauge_3d.1", mode = "644", doc = true },
+    { source = "packaging/gauge_3d.desktop", dest = "/usr/share/applications/gauge_3d.desktop", mode = "644" },
     { source = "README.md", dest = "/usr/share/doc/gauge_tui/README.md", mode = "644", doc = true },
 ]

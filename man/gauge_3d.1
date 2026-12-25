@@ -1,0 +1,54 @@
+.TH GAUGE_3D 1 "December 2026" "gauge_3d 0.2.0" "User Commands"
+.SH NAME
+gauge_3d \- interactive 3D visual laboratory for group theory, spinors, and gauge fields
+.SH SYNOPSIS
+.B gauge_3d
+.SH DESCRIPTION
+.B gauge_3d
+is the companion 3D graphical frontend to
+.BR gauge_tui (1),
+built on the same
+.B num-complex
+and
+.B nalgebra
+physics engine. It builds geometric intuition across four progressive interactive tabs:
+.TP
+.B 1. Basics: 3D Symmetries & Order (D3)
+Side-by-side 3D triangular prisms demonstrating rigid symmetry transformations (120-degree rotation
+.B r
+and vertical reflection
+.BR s ),
+vertex permutations {1, 2, 3}, non-Abelian multiplication order (r*s != s*r), and a
+compensating gauge connection U.
+.TP
+.B 2. Continuous Circle & Connections (U(1))
+Takes a regular N-gon from N=3 to N=6, N=12, and N->infinity to illustrate how discrete
+cyclic steps become the continuous Lie group U(1), paired with a gauge connection dial A
+that keeps covariant phase differences invariant under local phase rotations.
+.TP
+.B 3. Spinors & Dirac Belt (SU(2) -> SO(3))
+Displays a tethered 3D cube and ribbon alongside a 3D Bloch sphere and live 2x2 SU(2) vs.
+3x3 SO(3) matrices, demonstrating why a 360-degree rotation returns the 3D object to its
+original footprint while twisting the belt into a knot (W = -I), whereas a 720-degree
+rotation restores W = +I and untangles cleanly.
+.TP
+.B 4. 2D Wave-Beam Deflection (Lorentz Force)
+Simulates a 2D quantum wavepacket evolving under Peierls gauge-covariant tight-binding
+dynamics across Flat Vacuum (A=0, F_xy=0), Pure Gauge Scramble (A!=0, F_xy=0), and a
+Localized Magnetic Solenoid (F_xy!=0), showing that physical beam deflection arises solely
+from gauge-invariant curvature F_xy.
+.SH CONTROLS
+.TP
+.BR "Left-Click + Drag"
+Orbit the 3D camera (yaw and pitch) on Tabs 1, 2, and 3.
+.TP
+.BR "Top Tab Bar"
+Switch directly between the four progressive visual modules.
+.TP
+.BR "Toolbar Buttons & Sliders"
+Trigger symmetry generators, adjust polygon sides N, scrub rotation angles from 0 to 720
+degrees, untangle the Dirac belt, or switch 2D magnetic field presets.
+.SH SEE ALSO
+.BR gauge_tui (1)
+.SH AUTHOR
+Edward
